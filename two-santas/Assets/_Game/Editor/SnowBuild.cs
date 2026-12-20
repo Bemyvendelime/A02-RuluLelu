@@ -19,8 +19,11 @@ namespace TwoSantas.EditorTools
             if (!(GraphicsSettings.defaultRenderPipeline is UniversalRenderPipelineAsset))
                 ProjectSetup.Run();
             var pipeline = (UniversalRenderPipelineAsset)GraphicsSettings.defaultRenderPipeline;
+            var entry = IslandScene.Prepare();
+            bool island = entry != IslandScene.Winter;
             pipeline.msaaSampleCount = 4;
-            pipeline.shadowDistance = 42;
+            pipeline.shadowDistance = island ? 105 : 42;
+            pipeline.shadowCascadeCount = island ? 4 : 1;
             using (var data = new SerializedObject(pipeline)) { data.FindProperty("m_SoftShadowsSupported").boolValue = true; data.ApplyModifiedPropertiesWithoutUndo(); }
             EditorUtility.SetDirty(pipeline);
             PlayerSettings.productName = "Two Santas";
@@ -34,7 +37,7 @@ namespace TwoSantas.EditorTools
             PlayerSettings.macRetinaSupport = false;
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, "games.rululelu.twosantas");
             AssetDatabase.SaveAssets();
-            var report = BuildPipeline.BuildPlayer(new [] {"Assets/_Game/Main.unity"}, "Builds/Two Santas.app", BuildTarget.StandaloneOSX, BuildOptions.None);
+            var report = BuildPipeline.BuildPlayer(new [] {entry}, "Builds/Two Santas.app", BuildTarget.StandaloneOSX, BuildOptions.None);
             if (report.summary.result != BuildResult.Succeeded) throw new Exception("Build failed: " + report.summary.result);
         }
     }

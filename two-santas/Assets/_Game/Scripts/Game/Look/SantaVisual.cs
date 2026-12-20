@@ -13,7 +13,8 @@ namespace TwoSantas.Game
         private float punchTime = -1, hitTime = -1, stride;
         private Color coat;
         private Quaternion spin = Quaternion.identity;
-        private float tuck, collapse;
+        private float tuck, collapse, brace, springTime = -1;
+        private Transform[] streaks;
 
         public void Bind(Santa santa)
         {
@@ -89,6 +90,7 @@ namespace TwoSantas.Game
 
         internal void Swing() => punchTime = Time.time;
         private void Squash() => hitTime = Time.time;
+        internal void Spring() => springTime = Time.time;
 
         private void LateUpdate()
         {
@@ -110,6 +112,36 @@ namespace TwoSantas.Game
             {
                 spin = Quaternion.RotateTowards(spin, Quaternion.identity, Time.deltaTime * 1000);
             }
+            if (santa.Pool.IsCity) RollWake(radius);
+        }
+
+        private void RollWake(float radius)
+        {
+            float strength = Mathf.InverseLerp(7.35f, 9.8f, santa.RollSpeed);
+            if (streaks == null)
+            {
+                if (strength <= 0) return;
+                streaks = new Transform[3];
+                for (int i = 0; i < streaks.Length; i++)
+                {
+                    streaks[i] = BallPart(transform, "Slipstream", Snow, Vector3.zero, Vector3.one);
+                    streaks[i].gameObject.layer = shadow.gameObject.layer;
+                    streaks[i].GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
+            var direction = strength > 0 ? Quaternion.LookRotation(santa.Body.linearVelocity) : Quaternion.identity;
+            for (int i = 0; i < streaks.Length; i++)
+            {
+                Transform strand = streaks[i];
+                strand.gameObject.SetActive(strength > 0);
+                if (strength <= 0) continue;
+                float phase = Mathf.Repeat(Time.time * 3.2f + i * .38f, 1);
+                float length = (.4f + strength * 1.27f) * Mathf.Sin(phase * Mathf.PI);
+                strand.localRotation = direction;
+                strand.localPosition = direction * new Vector3((i - 1) * (radius + .04f),
+                    i == 1 ? radius : -.13f, -.36f - phase * 1.4f);
+                strand.localScale = new Vector3(.022f, .022f, length);
+            }
         }
 
         private void Pose()
@@ -118,24 +150,32 @@ namespace TwoSantas.Game
             float rollRadius = Mathf.Max(.66f, radius);
             UpdateRoll(rollRadius);
             collapse = santa.State == SantaState.Starved ? Mathf.Min(1, collapse + Time.deltaTime / .38f) : 0;
-            float fallen = Mathf.SmoothStep(0, 1, collapse);
+            if (santa.BellyDown && brace == 0) springTime = Time.time + .17f;
+            brace = Mathf.MoveTowards(brace, santa.BellyDown ? 1 : 0, Time.deltaTime * 5.5f);
+            float belly = Mathf.SmoothStep(0, 1, brace);
+            float fallen = Mathf.SmoothStep(0, 1, Mathf.Max(collapse, brace));
+            float elapsed = Time.time - springTime;
+            float squash = elapsed >= 0 && elapsed < .6f ? .32f * Mathf.Cos(37 * elapsed) * Mathf.Exp(-10 * elapsed) : 0;
             float compression = Mathf.Clamp01(1 - (Time.time - hitTime) / .1f);
             float stretch = 1 - .35f * compression;
             float width = Mathf.Lerp(radius * (1 + .18f * compression), rollRadius, tuck);
+            width = Mathf.Lerp(width, (radius + .16f) * (1 + .48f * squash), belly);
+            float depth = belly > 0 ? Mathf.Lerp(width, santa.BellyHeight * .5f * (1 - squash), belly) : width;
             float punch = Mathf.Sin(Mathf.Clamp01((Time.time - punchTime) / .22f) * Mathf.PI);
-            float speed = santa.State == SantaState.Normal ? santa.FixedInput.Move.magnitude : 0;
+            float speed = santa.State == SantaState.Normal && !santa.BellyDown ? santa.FixedInput.Move.magnitude : 0;
             stride += Time.deltaTime * 15 * speed * (1 - tuck);
             float bob = Mathf.Sin(Time.time * 3.5f) * .014f + Mathf.Abs(Mathf.Sin(stride)) * speed * .045f;
             var pose = spin * Quaternion.LookRotation(santa.Facing) * Quaternion.Euler(-90 * fallen, 0, 0);
             var offset = Vector3.up * Mathf.Lerp(bob - .11f - .14f * compression,
-                width - MassStats.Height * .5f, Mathf.Max(tuck, fallen));
+                depth - MassStats.Height * .5f, Mathf.Max(tuck, fallen));
 
             suit.localPosition = offset;
             suit.localRotation = pose;
             float height = Mathf.Lerp((.85f + radius * .5f) * stretch, width * 2, tuck);
-            suit.localScale = new Vector3(width * 2, height, width * 2);
+            suit.localScale = new Vector3(width * 2, height, depth * 2);
             var neck = Vector3.Lerp(new Vector3(0, .456f * stretch, radius * .24f),
                 new Vector3(0, .6f, .56f) * width, tuck);
+            neck = Vector3.Lerp(neck, new Vector3(0, .54f, .045f), belly);
             Vector3 face = offset + pose * neck;
             Place(head, face, pose);
             float tilt = Mathf.Sin(Time.time * 5 + stride) * 8 * (1 - fallen) + punch * 19;
@@ -163,13 +203,13 @@ namespace TwoSantas.Game
             shadow.gameObject.SetActive(floor);
             if (floor) shadow.position = hit.point + Vector3.up * .012f;
             shadow.rotation = Quaternion.identity;
-            shadow.localScale = new Vector3(radius * 2.12f, .012f, radius * 1.64f);
+            shadow.localScale = new Vector3((radius + .14f * belly) * 2.12f, .012f, radius * 1.64f + .56f * belly);
         }
 
         private void Place(Transform part, Vector3 position, Quaternion rotation)
         {
             part.position = transform.TransformPoint(position);
-            var pivot = Quaternion.Slerp(part.parent.rotation, transform.rotation, Mathf.Max(tuck, collapse));
+            var pivot = Quaternion.Slerp(part.parent.rotation, transform.rotation, Mathf.Max(tuck, Mathf.Max(collapse, brace)));
             part.rotation = pivot * rotation;
         }
     }

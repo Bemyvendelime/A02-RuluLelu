@@ -26,6 +26,40 @@ namespace TwoSantas.Tests.Play
         }
 
         [UnityTest]
+        public IEnumerator Survival_PunchConsumesLastKgAndKillsImmediately()
+        {
+            var weights = MassPool.Survival();
+            weights.Restore(100f, 12.5f);
+            var (red, green, _) = TestArena.Make(weights);
+            yield return Punch();
+            Assert.AreEqual(112.5f, weights.Kg(red.Id));
+            Assert.AreEqual(0, weights.Kg(green.Id));
+            Assert.AreEqual(SantaState.Starved, green.State);
+            Assert.IsTrue(green.Body.useGravity);
+            yield return new WaitForSeconds(.6f);
+            Assert.AreEqual(SantaState.Starved, green.State);
+            Assert.That(green.Feet.y, Is.EqualTo(0).Within(.05f));
+        }
+
+        [UnityTest]
+        public IEnumerator Survival_StealingCrossesRollingThresholdAndSharingReversesIt()
+        {
+            var weights = MassPool.Survival();
+            weights.Restore(110, 100);
+            var (red, green, _) = TestArena.Make(weights);
+            red.RollingEnabled = true;
+            yield return Punch();
+            Assert.AreEqual(125, weights.Kg(red.Id));
+            Assert.AreEqual(85, weights.Kg(green.Id));
+            TestArena.RedInput.Next.Move = Vector2.right;
+            yield return new WaitForSeconds(.25f);
+            Assert.IsTrue(red.IsRolling);
+            Assert.IsTrue(weights.TryShare(red.Id));
+            Assert.IsFalse(red.IsRolling);
+            Assert.AreEqual(95, weights.Kg(green.Id));
+        }
+
+        [UnityTest]
         public IEnumerator Punch_TransfersAndRagdolls()
         {
             var (red, green, _) = TestArena.Make(3, 3);

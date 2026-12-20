@@ -10,7 +10,7 @@ namespace TwoSantas.EditorTools
 {
     public static class ProjectSetup
     {
-        private const string MainScene = "Assets/_Game/Main.unity";
+        private const string MainScene = IslandScene.Winter;
         private const string RendererPath = "Assets/_Game/Renderer.asset";
         private const string PipelinePath = "Assets/_Game/UniversalPipeline.asset";
 
@@ -37,7 +37,9 @@ namespace TwoSantas.EditorTools
             if (!EditorSceneManager.SaveScene(scene, MainScene))
                 throw new InvalidOperationException($"Could not save {MainScene}");
 
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(MainScene, true) };
+            string entry = IslandScene.Prepare();
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(entry, true) };
+            if (entry != MainScene) EditorSceneManager.OpenScene(entry);
             AssetDatabase.SaveAssets();
         }
 
@@ -50,7 +52,7 @@ namespace TwoSantas.EditorTools
             return new SerializedObject(assets[0]);
         }
 
-        private static void ConfigurePipeline()
+        internal static void ConfigurePipeline()
         {
             var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelinePath);
             if (!pipeline)

@@ -10,11 +10,14 @@ namespace TwoSantas.Game
         private PadWatcher pads;
 
         public bool playCourse;
+        public bool islandCity;
+        public GameObject bridgeArm;
+        public GameObject[] barriers;
         private void Start()
         {
             if (!playCourse) { ResetArena(); return; }
             enabled = false;
-            gameObject.AddComponent<SnowRun>();
+            gameObject.AddComponent<SnowRun>().IslandCity = islandCity;
         }
 
         private void Update()

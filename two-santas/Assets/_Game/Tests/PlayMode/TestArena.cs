@@ -12,7 +12,10 @@ namespace TwoSantas.Tests.Play
         private static GameObject arena;
         private static Vector3 savedGravity;
 
-        public static (Santa red, Santa green, MassPool pool) Make(int red, int green, float ceiling = 20f)
+        public static (Santa red, Santa green, MassPool pool) Make(int red, int green, float ceiling = 20f) =>
+            Make(new MassPool(red, green), ceiling);
+
+        public static (Santa red, Santa green, MassPool pool) Make(MassPool pool, float ceiling = 20f)
         {
             Cleanup();
             savedGravity = Physics.gravity;
@@ -23,7 +26,6 @@ namespace TwoSantas.Tests.Play
             foreach (int side in new[] { -1, 1 })
                 Slab(new Vector3(10.5f * side, ceiling / 2f, 0), new Vector3(1, ceiling, 20));
 
-            var pool = new MassPool(red, green);
             RedInput = new FakeInput();
             GreenInput = new FakeInput();
             var r = Santa.Create(SantaId.Red, pool, RedInput, Vector3.left * .5f);

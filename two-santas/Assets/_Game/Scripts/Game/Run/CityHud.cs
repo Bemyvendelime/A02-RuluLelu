@@ -1,0 +1,201 @@
+using TwoSantas.Core;
+using UnityEngine;
+
+namespace TwoSantas.Game
+{
+    public sealed partial class SnowRun
+    {
+        int CityProfile(int i) => IsBelly(i) ? -1 : actors[i].Mass;
+
+        // Show the actual caught amount on both cards. A missed throw cannot credit the partner.
+        float redTransfer,cityTransferUntil;
+        void CityTransfer(int sender,float kg)
+        {
+            redTransfer=sender==0?-kg:kg;
+            cityTransferUntil=Time.time+1.5f;
+        }
+        float CityDelta(int i)=>Time.time<cityTransferUntil?(i==0?redTransfer:-redTransfer):0;
+
+        string CityToast(int viewer)
+        {
+            var message=CityMessage(viewer);
+            if(!string.IsNullOrEmpty(message))return message;
+            return ThrowPending?"받는 산타가 공에 닿으면 체중이 늘어요":"";
+        }
+
+        // The guest uses the same projection and safe margins on a 1280 x 720 canvas.
+        void PlaceCityMarkers(Camera view,int viewer,float w,float h,bool invite=false,bool showHelp=false)
+        {
+            markers[1].arrow=2; // no second objective
+            markers[0]=Project(CityTarget(viewer),118);
+            if(string.IsNullOrEmpty(CityLabel(viewer)))markers[0].arrow=2;
+            var partner=actors[1-viewer];
+            var friend=Project(partner.Center+Vector3.up*(IsBelly(1-viewer)?.65f:1.53f),82);
+            var goal=markers[0];
+            if(goal.arrow!=2&&Mathf.Abs(goal.x-friend.x)<192&&Mathf.Abs(goal.y-friend.y)<40)
+                friend.y=goal.y+(goal.y>h-205?-41:41);
+            markers[2]=friend;
+
+            Marker Project(Vector3 world,float margin)
+            {
+                var pt=view.WorldToViewportPoint(world);
+                float x=w*pt.x, y=h*(1-pt.y);
+                int arrow=0;
+                if(pt.z<0||x<margin||x>w-margin)
+                {
+                    bool left=pt.z<0?x>w/2:x<w/2;
+                    arrow=left?-1:1;
+                    x=left?margin:w-margin;
+                    if(pt.z<0)y=h*.45f;
+                }
+                float top=showHelp&&x<480?346:invite&&x>w-536?213:104;
+                if(HeatActive)
+                {
+                    if(Mathf.Abs(x-w*.5f)<212+margin)
+                        top=Mathf.Max(top,HeatSeconds<CityRoute.WarningSeconds?190:156);
+                    // Reserve the sun's position in the upper right of the bridge view.
+                    if(x>w*.70f-margin&&x<w*.81f+margin)top=Mathf.Max(top,242);
+                }
+                return new Marker{x=x,y=Mathf.Clamp(y,top,h-162),arrow=arrow};
+            }
+        }
+
+        void DrawCityMarkers(float w,float h,bool invite)
+        {
+            PlaceCityMarkers(cams[0],focus,w,h,invite,help);
+            for(int i=0;i<3;i++)
+            {
+                var mark=markers[i];
+                if(mark.arrow==2)continue;
+                bool goal=i==0;
+                string text=goal?CityLabel(focus):$"{2-focus}P   {ShownKg(1-focus):0.0} kg";
+                if(mark.arrow!=0)text=mark.arrow<0?"<   "+text:text+"   >";
+                var rect=new Rect(mark.x-(goal?106:70),mark.y-16,goal?212:140,32);
+                Paint(rect,goal?Honey:focus==0?Pine:Ruby);
+                FitCityText(rect,text,goal?17:16,goal?Ink:Cream);
+            }
+        }
+
+        void FitCityText(Rect rect,string text,int size,Color color)
+        {
+            style.fontSize=size;
+            style.fontStyle=FontStyle.Bold;
+            float width=style.CalcSize(new GUIContent(text)).x;
+            if(width>rect.width-14)size=Mathf.Max(12,Mathf.FloorToInt(size*(rect.width-14)/width));
+            Type(rect,text,size,color);
+        }
+
+        void CityWeightCard(int i,float x,float h)
+        {
+            float kg=ShownKg(i),y=h-84;
+            int profile=CityProfile(i);
+            Color accent=i==0?Coral:Mint;
+            string state=profile<0?"배 준비":actors[i].IsRolling?$"{actors[i].RollSpeed:0.0} m/s":
+                profile>=5?"구르기":profile==4?"무거움":profile==2?"가벼움":"보통";
+            Paint(new Rect(x,y,266,52),Ink);
+            Paint(new Rect(x+14,y+11,66,29),i==0?Ruby:Pine);
+            Type(new Rect(x+14,y+11,66,29),$"{i+1}P  "+(focus==i?"나":"친구"),15,Cream);
+            Type(new Rect(x+80,y+7,106,37),$"{kg:0.0} kg",21,Cream);
+            Type(new Rect(x+183,y+11,72,29),state,15,accent);
+            float delta=CityDelta(i);
+            if(delta==0)return;
+            var tag=new Rect(x+21,y-39,224,32);
+            Paint(tag,Ink);
+            Type(tag,$"{delta:+0.#;-0.#} kg",18,delta<0?Honey:Mint);
+        }
+
+        static readonly Color Crust=new Color32(193,107,44,255),Dough=new Color32(255,198,101,255),
+            Chocolate=new Color32(104,53,39,255),HeatRed=new Color32(171,43,20,249);
+
+        void CookieBag(float x)
+        {
+            Paint(new Rect(x,22,302,56),Ink);
+            Paint(new Rect(x+15,34,32,33),Crust);
+            Paint(new Rect(x+16,33,30,30),Dough);
+            Paint(new Rect(x+23,39,6,6),Chocolate);
+            Paint(new Rect(x+33,46,7,7),Chocolate);
+            Paint(new Rect(x+23,51,5,5),Chocolate);
+            Type(new Rect(x+52,22,89,56),CargoLoaded?"적재 완료":"공동 쿠키",17,CargoLoaded?Mint:Cream);
+            Type(new Rect(x+141,22,60,56),$"{CookieCount}/{CookieTotal}",22,Cream);
+            var load=new Rect(x+207,33,81,34);
+            Paint(load,CargoLoaded?Mint:Honey);
+            Type(load,$"{(CargoLoaded?"+":"")}{CookieLoad} kg",17,Ink);
+        }
+
+        void HeatBanner(float cx)
+        {
+            if(!HeatActive)return;
+            bool safe=InShade(focus);
+            if(!safe&&HeatSeconds<CityRoute.WarningSeconds)
+            {
+                var alert=new Rect(cx-212,89,424,76);
+                Paint(alert,HeatRed);
+                Type(new Rect(alert.x,93,424,36),$"폭염경보     {Mathf.CeilToInt(CityRoute.WarningSeconds-HeatSeconds)}초 후 시작",24,Honey);
+                Type(new Rect(alert.x,128,424,30),$"두 산타 모두 다리 정상까지 초당 {MassPool.HeatRate:0.0} kg씩 줄어요",16,Cream);
+                return;
+            }
+            var badge=new Rect(cx-181,89,362,40);
+            Paint(badge,safe?Pine:HeatRed);
+            Type(badge,safe?"그늘 도착   ·   줄어든 체중 회복 완료":$"폭염경보   ·   다리 정상까지 초당 -{MassPool.HeatRate:0.0} kg",17,Cream);
+        }
+
+        void CityControls()
+        {
+            Paint(new Rect(24,88,338,230),Ink);
+            Type(new Rect(24,98,338,30),"조작법     ·     H 닫기",18,Honey);
+            Type(new Rect(24,134,338,25),"WASD  이동      Space  점프",16,Cream);
+            Type(new Rect(24,161,338,25),"클릭  시점      C  목표 보기      Esc  커서",16,Cream);
+            Type(new Rect(24,188,338,25),"B  최대 20 kg 던지기     F  15 kg 뺏기",16,Cream);
+            Type(new Rect(24,215,338,25),"G  배 내밀기 / 일어서기 · 위에서 당기기",16,Cream);
+            Type(new Rect(24,242,338,25),"R  구간 재시도      Shift + R  처음부터",16,Cream);
+            Type(new Rect(24,277,338,28),$"쿠키 한 개 {CityRoute.CookieKg} kg    ·    둘이 함께 {CookieTotal}개 모으기",16,Honey);
+        }
+
+        void CityHud(float w,float h,bool invite)
+        {
+            float cx=w*.5f,cy=h*.5f;
+            Paint(new Rect(24,22,310,56),Ink);
+            Type(new Rect(32,24,84,50),$"{Stage+1:00} / {CityStageCount:00}",17,Honey);
+            FitCityText(new Rect(116,24,208,50),CityTitle,20,Cream);
+            CookieBag(cx-236);
+            Paint(new Rect(cx+80,22,156,56),Ink);
+            Type(new Rect(cx+88,22,48,56),"기록",16,Honey);
+            FitCityText(new Rect(cx+130,22,103,56),ClockText,25,Cream);
+
+            if(won||starved>=0)
+            {
+                string result=won?"두 산타 탈출 성공!":$"{starved+1}P 산타가 0 kg이 됐어요";
+                string record=won?$"두 산타의 기록   {CityElapsed:0.0}초":"두 산타가 함께 다시 도전해요";
+                Paint(new Rect(cx-228,cy-94,456,188),Ink);
+                Type(new Rect(cx-226,cy-80,452,58),result,32,Honey);
+                Type(new Rect(cx-226,cy-19,452,40),record,20,Cream);
+                Type(new Rect(cx-226,cy+37,452,36),won?"R   처음부터":"R   구간 재시도      Shift + R   처음부터",17,Cream);
+                return;
+            }
+            if(Playing)
+            {
+                HeatBanner(cx);
+                Paint(new Rect(cx-4,cy-4,8,8),Ink);
+                Paint(new Rect(cx-2,cy-2,4,4),Cream);
+                DrawCityMarkers(w,h,invite);
+            }
+            CityWeightCard(focus,24,h);
+            CityWeightCard(1-focus,w-290,h);
+            Paint(new Rect(cx-320,h-96,640,74),Ink);
+            FitCityText(new Rect(cx-314,h-91,628,35),CityHint(focus),19,Honey);
+            string mouse=Cursor.lockState==CursorLockMode.Locked?"Esc 커서":"클릭 시점";
+            string swap=Remote?"":"     Tab 교대";
+            string controls=Stage==0?$"WASD 이동     Space 점프     {mouse}     B 던지기":
+                "B 던지기     F 펀치     C 목표 보기     R 재시도";
+            FitCityText(new Rect(cx-314,h-56,628,26),controls+swap+(help?"     H 닫기":"     H 조작법"),15,Cream);
+            string message=CityToast(focus);
+            if(message.Length>0)
+            {
+                var toast=new Rect(cx-270,h-135,540,32);
+                Paint(toast,Ink);
+                FitCityText(toast,message,16,Mint);
+            }
+            if(help)CityControls();
+        }
+    }
+}

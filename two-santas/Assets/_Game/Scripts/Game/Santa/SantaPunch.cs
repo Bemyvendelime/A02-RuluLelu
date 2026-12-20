@@ -25,7 +25,7 @@ namespace TwoSantas.Game
             var first = Aim(other);
             var second = other ? other.Punch.Aim(santa) : default;
 
-            // 양쪽이 동시에 1씩 주고받으면 중간 질량을 외부에 알리지 않는다.
+            // 동시 명중은 체중 변동 없이 타격 효과만 적용한다.
             if (first.Transfer != second.Transfer)
                 santa.Pool.TryPunch(first.Transfer ? santa.Id : other.Id);
 
@@ -54,10 +54,12 @@ namespace TwoSantas.Game
             if (!santa.FixedInput.Punch || Time.fixedTimeAsDouble - lastPunch + 1e-6 < tuning.cooldown)
                 return default;
             if (santa.State != SantaState.Normal && santa.State != SantaState.Hanging) return default;
+            if (santa.Pool.IsSurvival && santa.Mass == 0) return default;
             lastPunch = Time.fixedTimeAsDouble;
 
             var from = santa.Center;
-            if (other && other.State != SantaState.Parked && other.State != SantaState.Launched && other.State != SantaState.Starved &&
+            if (other && (!santa.Pool.IsSurvival || other.Mass > 0) &&
+                other.State != SantaState.Parked && other.State != SantaState.Launched && other.State != SantaState.Starved &&
                 PunchTargeting.CanHit(from, santa.Facing, other.Center, other.State == SantaState.Stuck,
                     tuning.reach, tuning.angle))
                 return new Swing(other, null);
@@ -96,6 +98,11 @@ namespace TwoSantas.Game
         private void Receive(Santa attacker)
         {
             Hit?.Invoke();
+            if (santa.Pool.IsSurvival && santa.Mass == 0)
+            {
+                santa.SetState(SantaState.Starved);
+                return;
+            }
             if (santa.Body.isKinematic) return;
             var tuning = PhysicsTuning.Current;
             Vector3 direction = santa.Center - attacker.Center;

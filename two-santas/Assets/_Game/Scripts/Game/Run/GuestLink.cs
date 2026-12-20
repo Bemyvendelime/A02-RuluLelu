@@ -148,6 +148,16 @@ namespace TwoSantas.Game
     {
         RenderTexture surface;
         Texture2D buffer;
+        int cityViewSerial,cityGuestYaw,cityGuestPitch;
+
+        // The browser owns its camera between checkpoints. Reset it once on each retry.
+        void SyncCityGuestView()
+        {
+            cityViewSerial++;
+            cityTransferUntil=0;
+            cityGuestYaw=Mathf.RoundToInt(yaw[1])%360;
+            cityGuestPitch=Mathf.RoundToInt(pitch[1]);
+        }
         void ToggleLink(bool loopback)
         {
             error="";
@@ -161,7 +171,8 @@ namespace TwoSantas.Game
                     cams[1].targetTexture=surface;
                     cams[1].allowMSAA=false;
                 }
-                link=new GuestLink(loopback,Resources.Load<TextAsset>("Guest").text);
+                if(IslandCity)SyncCityGuestView();
+                link=new GuestLink(loopback,Resources.Load<TextAsset>("Guest").text.Replace("빙하 협곡",locations[1]));
                 StartCoroutine(StreamFrames(link));
             }
             catch(Exception e){error="Wi-Fi와 8787 포트를 확인하세요"; Debug.LogWarning(e.Message);}
@@ -182,20 +193,27 @@ namespace TwoSantas.Game
                 buffer.ReadPixels(new Rect(0,0,960,540),0,0,false);
                 RenderTexture.active=old;
                 int status=won?2:expired?3:starved>=0?4:transition>0?1:0;
-                string hud=$"{Stage+1},{ClockText},{actors[0].Mass},{actors[1].Mass},{map.need[0]},{map.need[1]},{status}";
-                for(int i=0;i<3;i++)
+                // X-Game always uses decimal points, regardless of the host OS locale.
+                int a=IslandCity?CityProfile(0):map.need[0],b=IslandCity?CityProfile(1):map.need[1];
+                string hud=FormattableString.Invariant($"{Stage+1},{ClockText},{ShownKg(0):0.0},{ShownKg(1):0.0},{a},{b},{status}");
+                if(IslandCity)PlaceCityMarkers(cams[1],1,1280,720);
+                else PlaceMarkers(cams[1],1,1280,720,.75f);
+                foreach(var marker in markers)
+                    hud+=$",{(int)marker.x},{(int)marker.y},{marker.arrow}";
+                hud+=$",{starved},{Mathf.CeilToInt(respawn)},{(started?1:0)},{(Moving(0)?1:0)},{(Moving(1)?1:0)}";
+                hud+=FormattableString.Invariant($",{FoodBonus(0):0.0},{FoodBonus(1):0.0},{actors[0].RollSpeed:0.0},{actors[1].RollSpeed:0.0}");
+                if(IslandCity)
                 {
-                    var pt=i==2 ? actors[0].Center+Vector3.up*1.22f : map.goals[i]+Vector3.up*1.87f;
-                    Vectors(cams[1],pt,1280,720,.75f,i,out float x,out float y,out string arrow);
-                    bool hidden=i!=2&&(map.lit[i]||Vector3.Distance(actors[1].Feet,map.goals[i])<1.12f);
-                    hud+=$",{(int)x},{(int)y},{(hidden?2:arrow.Length==0?0:x<640?-1:1)}";
+                    // Preserve the first 25 fields for the winter client. Encode Korean text as comma-safe ASCII.
+                    hud+=$",{CityStageCount},{Field(CityTitle)},{Field(CityHint(1))},{Field(CityLabel(1))},{Field(CityToast(1))}";
+                    hud+=$",{cityViewSerial},{cityGuestYaw},{cityGuestPitch},{Mathf.RoundToInt(CityBearing(1))}";
+                    hud+=FormattableString.Invariant($",{CityDelta(0):0.0}");
+                    hud+=$",{CookieCount},{CookieTotal},{CookieLoad},{(CargoLoaded?1:0)},{(HeatActive?1:0)}";
+                    hud+=FormattableString.Invariant($",{HeatSeconds:0.000},{(InShade(1)?1:0)},{CityElapsed:0.0}");
                 }
-                int hungry=Hungry;
-                int seconds=hungry>=0?SecondsLeft(hungry):0;
-                int reserve=hungry>=0?Mathf.CeilToInt(100*hunger[hungry].Remaining/TwoSantas.Core.HungerTimer.Full):0;
-                hud+=$",{hungry},{seconds},{reserve},{Mathf.RoundToInt(actors[1].RollSpeed*10)},{Mathf.CeilToInt(respawn)}";
                 session.Publish(buffer.EncodeToJPG(74),hud);
             }
         }
+        static string Field(string text)=>Convert.ToBase64String(Encoding.UTF8.GetBytes(text??""));
     }
 }

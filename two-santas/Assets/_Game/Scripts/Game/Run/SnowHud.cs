@@ -10,14 +10,19 @@ namespace TwoSantas.Game
         Font font;
         GUIStyle style;
         static readonly Color Ink=new Color32(22,33,64,242),Cream=new Color32(255,249,225,255),
-            Honey=new Color32(255,210,83,255),Ruby=new Color32(207,43,68,255),Pine=new Color32(0,126,103,255);
+            Honey=new Color32(255,210,83,255),Ruby=new Color32(207,43,68,255),Pine=new Color32(0,126,103,255),
+            Coral=new Color32(255,116,125,255),Mint=new Color32(92,241,196,255),Track=new Color32(75,89,118,255);
         string ClockText => $"{(int)clock/60:00}:{(int)clock%60:00}";
         string Hint => won?"두 산타 탈출 성공!":expired?"시간 초과":transition>0?"별이 켜졌어요!":
-            Stage==2?"6 kg은 바닥에, 0 kg은 굴뚝 위로":
-            Stage==1?"5 kg은 다리로, 1 kg은 징검다리로":
-            map.lit[0]?"2 kg 산타를 태우고 끝까지 올라가세요":"4 kg으로 승강기를 켜고 2 kg 친구를 올려 주세요";
+            !started?"클릭으로 시작     ·     F 펀치로 친구에게서 15 kg 가져오기":
+            Stage==2?$"바닥 {map.need[0]} kg 이상    /    계단을 올라 굴뚝 위 {map.need[1]} kg 이하":
+            Stage==1?$"다리 입구 {map.need[0]} kg 이상    /    징검다리 건너 {map.need[1]} kg 이하":
+            $"왼쪽 발판 {map.need[0]} kg 이상    /    승강기 {map.need[1]} kg 이하";
+        float ShownKg(int i) => Kg(i)>0?Mathf.Max(.1f,Mathf.Round(Kg(i)*10)/10):0;
+        float FoodBonus(int i) => Time.time<foodUntil[i]?foodGain[i]:0;
         void Paint(Rect r,Color c)
         {
+            if(IslandCity&&QualitySettings.activeColorSpace==ColorSpace.Linear)c=c.linear;
             GUI.color=Color.white;
             GUI.DrawTexture(r,pill,ScaleMode.StretchToFill,true,0,c,0,Mathf.Min(r.height/2,19));
             GUI.color=Color.white;
@@ -29,36 +34,97 @@ namespace TwoSantas.Game
             style.normal.textColor=color;
             GUI.Label(r,message,style);
         }
-        void SurvivalHud(float cx,float height,Santa me)
+        void WeightCard(int i,float x,float h)
         {
+            bool mine=i==focus;
+            float kg=ShownKg(i),y=h-98;
+            Color accent=kg<=20?Honey:i==0?Coral:Mint;
+            Paint(new Rect(x,y,268,76),Ink);
+            Paint(new Rect(x+13,y+12,68,29),i==0?Ruby:Pine);
+            Type(new Rect(x+13,y+12,68,29),$"{i+1}P  "+(mine?"나":"친구"),15,Cream);
+            Type(new Rect(x+82,y+8,106,36),$"{kg:0.0} kg",21,kg<=20?Honey:Cream);
+            bool moving=Moving(i);
+            string rate=!started||!Playing?"대기":moving?"-1.4/s":"-0.25/s";
+            Type(new Rect(x+185,y+13,72,28),rate,15,moving?Honey:Cream);
+            Paint(new Rect(x+17,y+51,234,9),Track);
+            if(kg>0)Paint(new Rect(x+17,y+51,Mathf.Max(3,234*kg/MassPool.MaximumKg),9),accent);
+            if(!Playing)return;
+            float bonus=FoodBonus(i);
+            string eventText=kg<=20?(mine?"위험!  음식을 찾으세요":"친구 위험!  B로 10 kg 나누기"):
+                bonus>0?$"음식  +{bonus:0.#} kg":actors[i].IsRolling?$"구르기   {actors[i].RollSpeed:0.0} m/s":
+                kg>=125?"이동하면 구르기":"";
+            if(eventText.Length==0)return;
+            var tag=new Rect(x+24,y-40,220,33);
+            Paint(tag,Ink);
+            Type(tag,eventText,16,kg<=20?Honey:Mint);
+        }
+        void SurvivalHud(float cx,float h)
+        {
+            WeightCard(focus,24,h);
+            WeightCard(1-focus,cx*2-292,h);
             if(starved>=0)
             {
                 Paint(new Rect(cx-196,106,392,96),Ink);
-                Type(new Rect(cx-196,113,392,41),$"{starved+1}P 산타가 굶어 죽었어요",25,Honey);
+                Type(new Rect(cx-196,113,392,41),$"{starved+1}P 산타가 0 kg으로 쓰러졌어요",23,Honey);
                 Type(new Rect(cx-196,155,392,36),$"{Mathf.CeilToInt(respawn)}초 후 함께 구간 재시작",18,Cream);
                 return;
             }
-            int i=Hungry;
-            if(!Playing||i<0)return;
-            int seconds=SecondsLeft(i);
-            bool mine=i==focus;
-            var bar=seconds<=5?new Color(1,.36f,.27f):Honey;
-            Paint(new Rect(cx-190,84,380,56),Ink);
-            string status=mine?"내 허기":"친구 허기";
-            string action=mine?"펀치로 2 kg까지 회복":"B   1 kg 나눠 주기";
-            Type(new Rect(cx-184,88,174,31),$"{status}   {seconds}초",18,bar);
-            Type(new Rect(cx-10,88,196,31),action,16,Cream);
-            Paint(new Rect(cx-165,122,330,6),new Color(.28f,.34f,.47f));
-            float left=hunger[i].Remaining/HungerTimer.Full;
-            Paint(new Rect(cx-165,122,Mathf.Max(1,330*left),6),bar);
-            if(mine)return;
-            var r=new Rect(24,height-119,167,36);
-            Paint(r,Ink);
-            Type(r,me.IsRolling?$"구르기   {me.RollSpeed:0.0} m/s":"이동하면 구르기",16,Honey);
+            var goal=new Rect(cx-290,h-(help?106:65),580,39);
+            Paint(goal,transition>0?Honey:Ink);
+            Type(goal,Hint,18,transition>0?Ink:Cream);
+            if(!help)return;
+            Paint(new Rect(cx-313,h-61,626,55),Ink);
+            Type(new Rect(cx-310,h-59,620,25),"F  펀치 15 kg     B  나누기 10 kg     음식 +20 kg     0 kg 사망",15,Honey);
+            string mouse=Cursor.lockState==CursorLockMode.Locked?"Esc  커서":"클릭  시점";
+            string swap=Remote?"":"     Tab  교대";
+            Type(new Rect(cx-310,h-35,620,25),$"{mouse}     WASD  이동     Space  점프     G  구조     R  재배치{swap}     H  숨김",15,Cream);
+        }
+
+        // Share screen coordinates and collision avoidance between the host and LAN views.
+        struct Marker {public float x,y; public int arrow;}
+        readonly Marker[] markers=new Marker[3];
+        void PlaceMarkers(Camera camera,int viewer,float w,float h,float scale,bool invite=false)
+        {
+            for(int i=0;i<3;i++)
+            {
+                if(i<2&&map.lit[i]){markers[i].arrow=2;continue;}
+                var pt=i==2?actors[1-viewer].Center+Vector3.up*1.22f:map.goals[i]+Vector3.up*1.87f;
+                var v=camera.WorldToScreenPoint(pt);
+                float x=v.x/scale,y=h-v.y/scale;
+                int arrow=0;
+                if(v.z<0||x<87||x>w-87)
+                {
+                    bool left=v.z<0?x>w/2:x<w/2;
+                    arrow=left?-1:1;
+                    x=left?89:w-89;
+                    y=h*.45f+i*37;
+                }
+                float top=invite&&x>w-489?210:102;
+                y=Mathf.Clamp(y,top,h-160);
+                // Three slots suffice for two goals and one partner, even at the screen edge.
+                float direction=y<h*.5f?1:-1;
+                for(int j=0;j<i;j++)
+                {
+                    var prev=markers[j];
+                    if(prev.arrow==2||Mathf.Abs(x-prev.x)>=154||Mathf.Abs(y-prev.y)>=35)continue;
+                    y=prev.y+direction*37;
+                    j=-1;
+                }
+                markers[i]=new Marker{x=x,y=y,arrow=arrow};
+            }
+        }
+        void LinkHud(float w,bool invite)
+        {
+            Paint(new Rect(w-237,22,213,56),Ink);
+            Type(new Rect(w-237,22,213,56),Remote?"2P 연결됨   ·   L 종료":link==null?"L    두 컴퓨터 연결":"L    초대 취소",18,Remote?Honey:Cream);
+            if(!invite)return;
+            Paint(new Rect(w-410,86,386,101),Ink);
+            Type(new Rect(w-410,90,386,41),link==null?"연결을 열 수 없어요":link.Address,21,Honey);
+            Type(new Rect(w-410,126,386,51),link==null?error:"같은 Wi-Fi에서 접속   ·   PIN "+link.Code,17,Cream);
         }
         void OnGUI()
         {
-            if(Event.current.type!=EventType.Repaint||!map)return;
+            if(Event.current.type!=EventType.Repaint||!map||framingCity)return;
             if(!pill)
             {
                 pill=new Texture2D(1,1);
@@ -70,40 +136,36 @@ namespace TwoSantas.Game
             GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
             float w=Screen.width/scale,h=Screen.height/scale;
             float cx=w*.5f,cy=h*.5f;
-            var cam=cams[0];
-            var me=actors[focus];
-            var partner=actors[1-focus];
-            Paint(new Rect(cx-4,cy-4,8,8),Ink);
-            Paint(new Rect(cx-2,cy-2,4,4),Cream);
-            void Beacon(Vector3 world,string label,Color color,int row)
+            bool invite=link!=null&&!Remote||error!="";
+            if(IslandCity)
             {
-                Vectors(cam,world,w,h,scale,row,out float x,out float y,out string arrow);
-                var r=new Rect(x-40,y-15,80,30);
-                Paint(r,color); Type(r,arrow+label,16,color==Honey?Ink:Cream);
+                CityHud(w,h,invite);
+                LinkHud(w,invite);
+                GUI.matrix=Matrix4x4.identity;
+                return;
             }
-            if(!won&&!expired&&starved<0)
+            if(Playing)
             {
-                for(int i=0;i<2;i++)
+                Paint(new Rect(cx-4,cy-4,8,8),Ink);
+                Paint(new Rect(cx-2,cy-2,4,4),Cream);
+                PlaceMarkers(cams[0],focus,w,h,scale,invite);
+                for(int i=0;i<3;i++)
                 {
-                    var goal=map.goals[i];
-                    if(map.lit[i]||Vector3.Distance(me.Feet,goal)<1.12f)continue;
-                    Beacon(goal+Vector3.up*1.87f,map.need[i]+" kg",Honey,i);
+                    var marker=markers[i];
+                    if(marker.arrow==2)continue;
+                    string arrow=marker.arrow==0?"":marker.arrow<0?"< ":"> ";
+                    string label=i==2?$"{2-focus}P   {ShownKg(1-focus):0.0} kg":map.need[i]+(i==0?" kg 이상":" kg 이하");
+                    var r=new Rect(marker.x-72,marker.y-15,144,30);
+                    Paint(r,i<2?Honey:focus==0?Pine:Ruby);
+                    Type(r,arrow+label,16,i<2?Ink:Cream);
                 }
-                Beacon(partner.Center+Vector3.up*1.22f,partner.Mass+" kg",focus==0?Pine:Ruby,2);
             }
             Paint(new Rect(24,22,247,54),Ink);
             Type(new Rect(29,23,88,52),"0"+(Stage+1)+" / 03",18,Honey);
             Type(new Rect(109,23,151,52),locations[Stage],20,Cream);
             Paint(new Rect(w/2-64,20,128,52),Ink);
             Type(new Rect(w/2-64,18,128,54),ClockText,29,clock<31?Honey:Cream);
-            Paint(new Rect(w-237,22,213,56),Ink);
-            Type(new Rect(w-237,22,213,56),Remote?"2P 연결됨   ·   L 종료":link==null?"L    두 컴퓨터 연결":"L    초대 취소",18,Remote?Honey:Cream);
-            if(link!=null&&!Remote||error!="")
-            {
-                Paint(new Rect(w-410,86,386,101),Ink);
-                Type(new Rect(w-410,90,386,41),link==null?"연결을 열 수 없어요":link.Address,21,Honey);
-                Type(new Rect(w-410,126,386,51),link==null?error:"같은 Wi-Fi에서 접속   ·   PIN "+link.Code,17,Cream);
-            }
+            LinkHud(w,invite);
             if(won||expired)
             {
                 Paint(new Rect(w*.5f-228,h*.5f-100,456,200),Ink);
@@ -111,33 +173,8 @@ namespace TwoSantas.Game
                 Type(new Rect(w*.5f-220,h*.5f,440,60),won?$"별 6개 획득    ·    기록 {300-clock:0.0}초":"별이 꺼졌어요",23,Cream);
                 Type(new Rect(w*.5f-220,h*.5f+53,440,34),"R    다시 도전",17,Cream);
             }
-            else
-            {
-                SurvivalHud(cx,h,me);
-                Paint(new Rect(24,h-76,167,51),focus==0?Ruby:Pine);
-                Type(new Rect(24,h-76,167,51),(focus==0?"1P    ":"2P    ")+me.Mass+" kg",22,Cream);
-                Paint(new Rect(cx-219,h-85,438,42),transition>0?Honey:Ink);
-                Type(new Rect(cx-219,h-85,438,42),Hint,17,transition>0?Ink:Cream);
-                if(help)
-                {
-                    Paint(new Rect(cx-320,h-39,640,31),Ink);
-                    string keys=Cursor.lockState==CursorLockMode.Locked?"좌클릭  펀치     우클릭  구조     Esc  커서":"클릭  시점 잡기     WASD  이동     Space  점프";
-                    Type(new Rect(cx-320,h-39,640,31),keys+"     R  재배치     Tab  교대     H  숨김",15,Cream);
-                }
-            }
+            else SurvivalHud(cx,h);
             GUI.matrix=Matrix4x4.identity;
-        }
-        static void Vectors(Camera cam,Vector3 pt,float w,float h,float scale,int row,out float x,out float y,out string arrow)
-        {
-            var v=cam.WorldToScreenPoint(pt);
-            x=v.x/scale; y=h-v.y/scale;arrow="";
-            if(v.z<0||x<53||x>w-53)
-            {
-                bool left=(v.z<0?x>w/2:x<w/2);
-                x=left?56:w-56;y=h*.45f+row*37;
-                arrow=left?"< ":"> ";
-            }
-            y=Mathf.Clamp(y,96,h-112);
         }
     }
 }

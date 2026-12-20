@@ -1,24 +1,5 @@
 namespace TwoSantas.Core
 {
-    public sealed class HungerTimer
-    {
-        public const int Full = 45;
-        private double spent;
-        private static int Rate(int mass) => mass == 0 ? 3 : mass == 1 ? 1 : 0;
-        public float Remaining => System.Math.Max(0, Full - (float)spent);
-        public float SecondsLeft(int mass) => mass < 2 ? Remaining / Rate(mass) : 0;
-
-        // Dropping from 1 kg to 0 kg speeds up the same countdown.
-        public bool Tick(int mass, float dt)
-        {
-            if (mass >= 2) Reset();
-            else spent += (double)dt * Rate(mass);
-            return Remaining <= 0;
-        }
-
-        public void Reset() => spent = 0;
-    }
-
     public sealed class HoldTimer
     {
         private readonly float required;

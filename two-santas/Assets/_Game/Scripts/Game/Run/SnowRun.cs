@@ -18,13 +18,21 @@ namespace TwoSantas.Game
         readonly float[] pitch={2,2};
         readonly string[] locations={"별빛 승강기","빙하 협곡","굴뚝 위의 별"};
         readonly Camera[] cams=new Camera[2];
-        readonly HungerTimer[] hunger={new HungerTimer(),new HungerTimer()};
+        const float FoodKg=20f;
+        readonly float[] foodGain=new float[2],foodUntil=new float[2];
+        readonly float[] checkpoint=new float[2];
         int starved=-1;
         float respawn;
-        int Hungry => actors[0].Mass<=1 ? 0 : actors[1].Mass<=1 ? 1 : -1;
-        int SecondsLeft(int i)=>Mathf.CeilToInt(hunger[i].SecondsLeft(actors[i].Mass));
+        float Kg(int i)=>pool.Kg((SantaId)i);
+        bool Moving(int i)
+        {
+            var santa=actors[i];
+            var v=santa.Body.linearVelocity;
+            return v.x*v.x+v.z*v.z>.04f || (Mathf.Abs(v.y)>.5f&&(IslandCity||!Riding(santa,map.LiftY)));
+        }
         bool Playing => !won&&!expired&&transition<=0&&starved<0;
         public int Stage {get; private set;}
+        internal bool IslandCity { get; set; }
         WinterCourse map;
         PadWatcher pads;
         MassPool pool;
@@ -55,25 +63,19 @@ namespace TwoSantas.Game
             tap=Chime(540,.22f);ring=Chime(880,.72f);thump=Chime(124,.19f);
             alarm=Chime(330,.22f);
             fall=Chime(83,1.6f);
-            var sun=new GameObject("Winter sunlight").AddComponent<Light>();
+            var sun=new GameObject("Sunlight").AddComponent<Light>();
             sun.transform.SetParent(transform);
             sun.type=LightType.Directional;
-            sun.transform.rotation=Quaternion.Euler(48,-38,0);
-            sun.color=new Color(1,.86f,.73f);
-            sun.intensity=.88f;
+            sun.transform.rotation=IslandCity?Quaternion.Euler(48,-28,0):Quaternion.Euler(48,-38,0);
+            sun.color=IslandCity?new Color(1,.97f,.88f):new Color(1,.86f,.73f);
+            sun.intensity=IslandCity?1.22f:.88f;
             sun.shadows=LightShadows.Soft;
             sun.shadowStrength=.62f;
             sun.shadowBias=.035f;
+            if(!IslandCity)WinterSky();
+            else help=false;
             RenderSettings.sun=sun;
-            RenderSettings.ambientMode=AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor=new Color(.55f,.68f,.91f);
-            RenderSettings.ambientEquatorColor=new Color(.42f,.5f,.72f);
-            RenderSettings.ambientGroundColor=new Color(.32f,.27f,.48f);
-            RenderSettings.fog=true;
-            RenderSettings.fogMode=FogMode.Linear;
-            RenderSettings.fogStartDistance=14;
-            RenderSettings.fogEndDistance=66;
-            RenderSettings.fogColor=new Color(.24f,.42f,.65f);
+
             for(int i=0;i<2;i++)
             {
                 controls[i]=new Controls{ device=new DeviceSantaInput((SantaId)i,pads.Slots) };
@@ -82,25 +84,23 @@ namespace TwoSantas.Game
                 cam.clearFlags=CameraClearFlags.Skybox;
                 cam.backgroundColor=RenderSettings.fogColor;
                 cam.nearClipPlane=.025f;
-                cam.farClipPlane=80;
+                cam.farClipPlane=IslandCity?640:80;
                 cam.fieldOfView=66;
                 cam.allowMSAA=true;
                 cam.enabled=i==0;
             }
             cams[0].tag="MainCamera";
             cams[0].gameObject.AddComponent<AudioListener>();
-            sky=new Material(Resources.Load<Shader>("North"));
-            RenderSettings.skybox=sky;
             NewRun();
             var args=Environment.GetCommandLineArgs();
             bool survival=Array.IndexOf(args,"-santaSurvival")>=0;
             if(survival||Array.IndexOf(args,"-santaCapture")>=0)
             {
                 tour=true;
-                ScreenshotFolder=Path.Combine(Application.temporaryCachePath,survival?"SnowRoll":"SnowMotion");
+                ScreenshotFolder=Path.Combine(Application.temporaryCachePath,survival?"SnowWeight":"SnowMotion");
                 Directory.CreateDirectory(ScreenshotFolder);
                 Time.captureFramerate=30;
-                StartCoroutine(Capture(survival?900:660));
+                StartCoroutine(Capture(IslandCity?(survival?3300:420):(survival?1500:660)));
                 StartCoroutine(survival?DemoSurvival():DemoWalk());
             }
             if(Array.IndexOf(args,"-santaTour")>=0)
@@ -117,6 +117,20 @@ namespace TwoSantas.Game
                 Debug.Log("Local test "+link?.Address+" "+link?.Code);
             }
         }
+        void WinterSky()
+        {
+            RenderSettings.ambientMode=AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor=new Color(.55f,.68f,.91f);
+            RenderSettings.ambientEquatorColor=new Color(.42f,.5f,.72f);
+            RenderSettings.ambientGroundColor=new Color(.32f,.27f,.48f);
+            RenderSettings.fog=true;
+            RenderSettings.fogMode=FogMode.Linear;
+            RenderSettings.fogStartDistance=14;
+            RenderSettings.fogEndDistance=66;
+            RenderSettings.fogColor=new Color(.24f,.42f,.65f);
+            sky=new Material(Resources.Load<Shader>("North"));
+            RenderSettings.skybox=sky;
+        }
         static AudioClip Chime(float hz,float length)
         {
             var data=new float[(int)(44100*length)];
@@ -131,11 +145,14 @@ namespace TwoSantas.Game
         }
         void NewRun()
         {
-            clock=300;
+            clock=IslandCity?0:300;
             started=expired=won=false;
             if(!map)BuildWorld();
+            if(IslandCity)ResetThrows();
             Stage=0;
-            map.Configure(0);
+            pool.Restore(MassPool.StartKg,MassPool.StartKg);
+            map.ResetFood();
+            SaveCheckpoint();
             ResetRoom();
         }
         Material sky;
@@ -145,16 +162,18 @@ namespace TwoSantas.Game
         float nextStep;
         void BuildWorld()
         {
-            map=new GameObject("North Village").AddComponent<WinterCourse>();
+            map=new GameObject(IslandCity?"Island Express":"North Village").AddComponent<WinterCourse>();
             map.transform.SetParent(transform);
-            map.Build();
-            pool=new MassPool(3,3);
+            map.Build(IslandCity);
+            pool=IslandCity?MassPool.City():MassPool.Survival();
+            if(IslandCity)BuildCity();
             for(int i=0;i<2;i++)
             {
                 var a=actors[i]=Santa.Create((SantaId)i,pool,controls[i],SpawnAt(i),i==1);
                 a.RollingEnabled=true;
                 a.transform.SetParent(map.transform);
                 a.gameObject.layer=2;
+                if(IslandCity)ListenForImpact(i);
                 a.Body.interpolation=RigidbodyInterpolation.Interpolate;
                 a.gameObject.AddComponent<SantaVisual>().Bind(a);
                 foreach(var r in a.GetComponentsInChildren<Renderer>())r.gameObject.layer=8+i;
@@ -162,24 +181,37 @@ namespace TwoSantas.Game
                 a.Punch.Landed+=b=>{shake=.12f;music.PlayOneShot(tap);};
             }
         }
-        V SpawnAt(int i)=>map.start+new V(i==0?-.58f:.58f,0,i==0?0:1.55f);
+        V SpawnAt(int i)=>IslandCity?CityRoute.Spawn(Stage,i):map.start+new V(i==0?-.58f:.58f,0,i==0?0:1.55f);
         bool Riding(Santa a,float h)
         {
             var pos=a.Feet;
             return Mathf.Abs(pos.x-3.6f)<1.78f && Mathf.Abs(pos.z+6)<1.78f && Mathf.Abs(pos.y-h)<.3f;
         }
+        void SaveCheckpoint()
+        {
+            // A checkpoint returns outstanding throws and cancels temporary heat loss.
+            // A minimum grant in the city would change the solution to the two scales.
+            for(int i=0;i<2;i++)
+                checkpoint[i]=IslandCity?Mathf.Min(MassPool.MaximumKg,Kg(i)+PendingKg(i)+pool.HeatLoss((SantaId)i))
+                                        :Mathf.Max(FoodKg,Kg(i));
+            map.SaveFood();
+        }
         void ResetRoom()
         {
             starved=-1;
             respawn=0;
-            pool.Set(3,3);
+            if(IslandCity)ResetCity();
+            else map.Configure(Stage);
+            map.RestoreFood();
+            pool.Restore(checkpoint[0],checkpoint[1]);
             for(int i=0;i<2;i++)
             {
-                hunger[i].Reset();
+                foodGain[i]=foodUntil[i]=0;
                 nextPull[i]=0;
                 controls[i].next=default;
                 followFraction[i]=1;
-                yaw[i]=i==0?6:-145;pitch[i]=i==0?4:6;
+                yaw[i]=IslandCity?CityRoute.Heading(Stage):(i==0?6:-145);
+                pitch[i]=IslandCity?CityRoute.Tilt(Stage):(i==0?4:6);
                 var a=actors[i];
                 a.SetState(SantaState.Normal);
                 a.Body.rotation=Quaternion.identity;
@@ -188,10 +220,35 @@ namespace TwoSantas.Game
                 map.lit[i]=false;
             }
             held=transition=0;
+            if(IslandCity)SyncCityGuestView();
         }
         void FixedUpdate()
         {
-            if(!map||starved>=0)return;
+            if(!map||starved>=0||won||expired)return;
+            if(IslandCity)
+            {
+                if(Playing&&started)
+                {
+                    StepHeat();
+                    if(CheckDeath())return;
+                    CollectCookies();
+                    StepThrows();
+                    StepBelly();
+                }
+                StepCity();
+                return;
+            }
+            if(Playing&&started)
+            {
+                for(int i=0;i<2;i++)
+                {
+                    float before=Kg(i);
+                    pool.Drain((SantaId)i,Moving(i),Time.fixedDeltaTime);
+                    if(before>20&&Kg(i)<=20)music.PlayOneShot(alarm,.65f);
+                }
+                if(CheckDeath())return;
+                CollectFood();
+            }
             float h=map.LiftY;
             bool aboard=Riding(actors[0],h)||Riding(actors[1],h);
             float delta=map.MoveLift(Time.fixedDeltaTime,Stage>0||(map.lit[0]&&aboard)||transition>0);
@@ -204,33 +261,52 @@ namespace TwoSantas.Game
                     a.Body.position+=V.up*delta;
             }
         }
-        bool CheckHunger()
+        void CollectFood()
         {
-            for(int i=0;i<2;i++)
+            for(int index=0;index<map.FoodCount;index++)
             {
-                int before=SecondsLeft(i);
-                if(hunger[i].Tick(actors[i].Mass,Time.deltaTime))
+                if(!map.HasFood(index))continue;
+                int eater=-1;
+                float closest=.95f*.95f;
+                V spot=map.FoodAt(index);
+                for(int i=0;i<2;i++)
                 {
-                    starved=i;
-                    respawn=3;
-                    held=0;
-                    controls[0].next=controls[1].next=default;
-                    actors[i].SetState(SantaState.Starved);
-                    actors[1-i].SetState(SantaState.Parked);
-                    music.PlayOneShot(fall);
-                    return true;
+                    V d=actors[i].Feet-spot;
+                    if(Mathf.Abs(d.y)>1.1f||Kg(i)>MassPool.MaximumKg-1f)continue;
+                    float distance=d.x*d.x+d.z*d.z;
+                    if(distance<closest){closest=distance;eater=i;}
                 }
-                if(before<=6&&SecondsLeft(i)<before)music.PlayOneShot(alarm,.65f);
+                if(eater<0)continue;
+                float gain=pool.Eat((SantaId)eater,FoodKg);
+                if(gain<=0)continue;
+                foodGain[eater]=gain;
+                foodUntil[eater]=Time.time+1.6f;
+                map.TakeFood(index);
+                music.PlayOneShot(ring,.8f);
             }
-            return false;
+        }
+        bool CheckDeath()
+        {
+            if(Kg(0)>0&&Kg(1)>0)return false;
+            starved=Kg(0)<=0?0:1;
+            respawn=3;
+            held=0;
+            controls[0].next=controls[1].next=default;
+            for(int i=0;i<2;i++)
+                actors[i].SetState(Kg(i)<=0?SantaState.Starved:SantaState.Parked);
+            music.PlayOneShot(fall);
+            return true;
         }
         void Pull(int i)
         {
             var friend=actors[1-i];var me=actors[i];
             V delta=friend.Center-me.Center;
             if(Time.time<nextPull[i]||delta.magnitude>4.8f||delta.sqrMagnitude<.1f)return;
-            if(V.Dot(Quaternion.Euler(pitch[i],yaw[i],0)*V.forward,delta.normalized)<.58f)return;
-            if(Physics.Linecast(me.Center+V.up*.55f,friend.Center+V.up*.5f,1))return;
+            if(!IslandCity && V.Dot(Quaternion.Euler(pitch[i],yaw[i],0)*V.forward,delta.normalized)<.58f)return;
+            var hand=me.Center+V.up*.55f;
+            var aboveFriend=new V(friend.Center.x,hand.y,friend.Center.z);
+            if(IslandCity ? Physics.Linecast(hand,aboveFriend,1)||Physics.Linecast(aboveFriend,friend.Center,1)
+                          : Physics.Linecast(hand,friend.Center+V.up*.5f,1))return;
             nextPull[i]=Time.time+1.15f;
             var v=-delta;v.y=0;
             friend.Assist(V.ClampMagnitude(v*1.7f,7)+V.up*Mathf.Sqrt(40*(Mathf.Max(0,-delta.y)+1.55f)));
@@ -245,6 +321,8 @@ namespace TwoSantas.Game
         void OnApplicationFocus(bool hasFocus){if(!hasFocus)FreeMouse();}
         void Update()
         {
+            // A punch can have depleted the target during the last physics tick.
+            if(Playing)CheckDeath();
             var keys=Keyboard.current;
             if(keys!=null)
             {
@@ -252,11 +330,11 @@ namespace TwoSantas.Game
                 if(keys.hKey.wasPressedThisFrame)help=!help;
                 if(keys.escapeKey.wasPressedThisFrame)FreeMouse();
                 if(keys.tabKey.wasPressedThisFrame&&!Remote)focus=1-focus;
-                if(keys.rKey.wasPressedThisFrame){if(won||expired||keys.leftShiftKey.isPressed)NewRun();else ResetRoom();}
+                if(keys.rKey.wasPressedThisFrame){if(won||expired||keys.leftShiftKey.isPressed||keys.rightShiftKey.isPressed)NewRun();else ResetRoom();}
                 if(!tour)
                 {
                     yaw[focus]+=((keys.eKey.isPressed?1:0)-(keys.qKey.isPressed?1:0))*125*Time.deltaTime;
-                    if(keys.cKey.wasPressedThisFrame){yaw[focus]=pitch[focus]=0;}
+                    if(keys.cKey.wasPressedThisFrame){yaw[focus]=IslandCity?CityBearing(focus):0;pitch[focus]=0;}
                 }
             }
             if(Remote)focus=0;
@@ -269,7 +347,8 @@ namespace TwoSantas.Game
                     var mouse=Mouse.current;
                     if(Cursor.lockState!=CursorLockMode.Locked)
                     {
-                        if(mouse.leftButton.wasPressedThisFrame){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
+                        if(mouse.leftButton.wasPressedThisFrame)
+                        { Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;if(Playing)started=true; }
                     }
                     else
                     {
@@ -286,18 +365,24 @@ namespace TwoSantas.Game
                 actors[i].LookHeading=heading*V.forward;
                 if(Playing)
                 {
-                    if(f.Grab)Pull(i);
-                    if(f.Share&&pool.TryShare(actors[i].Id))
+                    if(f.Grab)
+                    {
+                        if(IslandCity && (IsBelly(i) || actors[i].Feet.y < actors[1-i].Feet.y + .75f))
+                            ToggleBelly(i);
+                        else Pull(i);
+                    }
+                    if(IslandCity && f.Share)Toss(i);
+                    else if(f.Share&&pool.TryShare(actors[i].Id))
                     {
                         actors[i].GetComponent<SantaVisual>().Swing();
                         music.PlayOneShot(ring);
                     }
-                    if(f.Move.sqrMagnitude>.01f||f.Jump||f.Punch)started=true;
+                    if(f.Move.sqrMagnitude>.01f||f.Jump||f.Punch||f.Grab||f.Share)started=true;
                     if(f.Jump)music.PlayOneShot(tap,.42f);
                     controls[i].next=f;
                 } else controls[i].next=default;
             }
-            if(won||expired)return;
+            if(won||expired||(IslandCity&&starved>=0))return;
             if(transition>0)
             {
                 transition-=Time.deltaTime;
@@ -307,32 +392,33 @@ namespace TwoSantas.Game
                     else
                     {
                         map.Configure(++Stage);
-                        pool.Set(3,3);
-                        foreach(var timer in hunger)timer.Reset();
+                        SaveCheckpoint();
                     }
                 }
                 return;
             }
-            if(started)clock=Mathf.Max(0,clock-Time.deltaTime);
-            if(clock<=0){expired=true;return;}
+            if(started)clock=IslandCity?clock+Time.deltaTime:Mathf.Max(0,clock-Time.deltaTime);
+            if(!IslandCity&&clock<=0){expired=true;return;}
             if(starved>=0)
             {
                 respawn-=Time.deltaTime;
                 if(respawn<=0)ResetRoom();
                 return;
             }
-            if(started&&CheckHunger())return;
 
             foreach(var a in actors)
-                if(a.Feet.y< -9f||Mathf.Abs(a.Feet.z)>35||Mathf.Abs(a.Feet.x)>35)
+                if(IslandCity ? a.Feet.y<-.55f : a.Feet.y< -9f||Mathf.Abs(a.Feet.z)>35||Mathf.Abs(a.Feet.x)>35)
                 {ResetRoom();music.PlayOneShot(thump);return;}
+            if(IslandCity)return;
             for(int j=0;j<2;j++)
             {
                 bool ok=false;
-                foreach(var a in actors)
+                for(int i=0;i<2;i++)
                 {
-                    V v=a.Feet-map.goals[j];
-                    if((Stage!=0||j==0||map.LiftY>3.28f)&&a.Mass==map.need[j]&&Mathf.Abs(v.y)<.29f&&v.x*v.x+v.z*v.z<1.08f)ok=true;
+                    V v=actors[i].Feet-map.goals[j];
+                    float kg=ShownKg(i);
+                    bool correct=j==0?kg>=map.need[j]:kg<=map.need[j];
+                    if((Stage!=0||j==0||map.LiftY>3.28f)&&correct&&Mathf.Abs(v.y)<.29f&&v.x*v.x+v.z*v.z<1.08f)ok=true;
                 }
                 if(ok&&!map.lit[j])music.PlayOneShot(ring);
                 map.lit[j]=ok;
@@ -364,8 +450,9 @@ namespace TwoSantas.Game
         void LateUpdate()
         {
             shake=Mathf.Max(0,shake-Time.deltaTime);
-            Follow(cams[0],focus);
+            if(!framingCity)Follow(cams[0],focus);
             if(link!=null)Follow(cams[1],1);
+            if(IslandCity)UpdateHeatSky();
             var me=actors[focus];
             if(Playing&&Time.time>nextStep&&me.FixedInput.Move.sqrMagnitude>.15f&&Mathf.Abs(me.Body.linearVelocity.y)<.15f)
             {
@@ -375,50 +462,18 @@ namespace TwoSantas.Game
         }
         void OnDestroy()
         {
+            if(IslandCity)DisposeHeatSky();
             FreeMouse(); if(sky)Destroy(sky); link?.Dispose();
             if(surface)Destroy(surface);
             if(buffer)Destroy(buffer);
             if(tap)Destroy(tap); if(ring)Destroy(ring); if(thump)Destroy(thump);
             if(alarm)Destroy(alarm); if(fall)Destroy(fall);
+            if(bellySpring)Destroy(bellySpring);
+            if(steelSpring)Destroy(steelSpring);
+            if(springSound)Destroy(springSound);if(boltSound)Destroy(boltSound);
             if(pill)Destroy(pill); if(font)Destroy(font);
         }
         readonly InputFrame[] demo=new InputFrame[2];
-        IEnumerator Tour()
-        {
-            yield return new WaitForSeconds(1);
-            Debug.Log("Spawn "+actors[0].Feet+" "+actors[1].Feet+" / camera "+cams[0].transform.position);
-            yield return Snap("start");
-            yaw[0]=37;pitch[0]=8;
-            demo[0].Punch=true; yield return null;demo[0]=default;
-            yield return new WaitForSeconds(.5f);
-            Debug.Log("Tour punch "+actors[0].Mass+"/"+actors[1].Mass);
-            Pull(0);yield return new WaitForSeconds(.29f);
-            Debug.Log("Pull height "+actors[1].Feet.y);
-            yield return new WaitForSeconds(.75f);
-            yaw[0]=0;pitch[0]=2;demo[0].Move=Vector2.up;
-            yield return new WaitForSeconds(1.55f);demo[0]=default;
-            yield return Snap("street");
-            actors[0].Teleport(map.goals[0]);actors[1].Teleport(map.goals[1]);yaw[0]=90;pitch[0]=-8;
-            yield return new WaitForSeconds(1.5f);
-            yield return Snap("lift");
-            yield return new WaitForSeconds(2);
-            Debug.Log("Elevator stage "+Stage+" height "+actors[1].Feet.y);
-            if(Stage!=1){Debug.LogError("Lift failed");Application.Quit();yield break;}
-            actors[0].Teleport(new V(-9,2.04f,5.8f));yaw[0]=84;pitch[0]=7;
-            yield return new WaitForSeconds(.35f);yield return Snap("bridge");
-            for(int j=1;j<=2;j++)
-            {
-                pool.Set(map.need[0],map.need[1]);
-                for(int i=0;i<2;i++)actors[i].Teleport(map.goals[i]);
-                yaw[0]=j==1?65:76;pitch[0]=j==1?-4:-43;
-                yield return new WaitForSeconds(.5f);
-                yield return Snap("stars"+j);
-                yield return new WaitForSeconds(1.4f);
-            }
-            Debug.Log("Tour result "+won);
-            yield return Snap("finish");
-            Application.Quit();
-        }
         IEnumerator Snap(string name)
         {
             yield return new WaitForEndOfFrame();
