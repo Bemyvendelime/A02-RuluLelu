@@ -1,0 +1,10 @@
+{
+    "name": "TwoSantas.Game",
+    "rootNamespace": "TwoSantas.Game",
+    "references": [
+        "TwoSantas.Core",
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ]
+}

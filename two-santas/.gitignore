@@ -1,0 +1,21 @@
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Bb]uilds/
+/[Tt]est[Rr]esults/
+/MemoryCaptures/
+/Recordings/
+.vs/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.user
+.DS_Store
+
+# Licensed Modern Island City package installed locally from Humble / Cosmos.
+/Assets/LeartesStudios/Modern City/
+/Assets/LeartesStudios/Modern City.meta
+/Assets/LeartesStudios.meta

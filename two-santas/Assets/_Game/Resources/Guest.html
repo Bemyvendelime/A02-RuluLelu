@@ -1,0 +1,412 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>두 산타 · 2P</title>
+<style>
+*{box-sizing:border-box}body{background:#092525;color:#fff8e2;font:600 18px system-ui;margin:0;display:grid;place-items:center;min-height:100vh}main{text-align:center;width:min(100vw,148vh);container-type:inline-size}form{margin:auto;max-width:430px;padding:36px;background:#103031;border-radius:10px}input,button{display:block;width:100%;border:0;padding:14px;text-align:center;border-radius:6px;font:inherit}input{letter-spacing:8px;color:#103031}button{background:#ffce73;color:#103031;margin-top:12px;cursor:pointer}b{color:#99e8c7}small{color:#ffce73}h1{margin:8px}#err{font-size:15px;color:#ffb4a6}
+
+section{line-height:1.3;font-variant-numeric:tabular-nums}
+header,footer{padding:.7cqw;font-size:1.45cqw}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:3.45cqw}
+#status{grid-column:2;white-space:nowrap}
+#streamInfo{justify-self:end;display:flex;align-items:center;gap:.85cqw;color:#a9c6bd;font-size:1.09cqw}
+#quality{padding:.16cqw .55cqw;border:1px solid #5f8078;border-radius:.68cqw;color:#fff8e2;background:#103031;font:inherit;cursor:pointer}
+canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:16px;display:block;user-select:none}
+figure{margin:0;position:relative;cursor:crosshair}
+figure:after{content:"";position:absolute;top:50%;left:50%;width:.45cqw;height:.45cqw;background:white;border:1px solid black;border-radius:50%;pointer-events:none}
+figure>*:not(canvas){pointer-events:none}
+i{position:absolute;transform:translate(-50%,-50%);background:#ffe692;color:#18314a;font:700 1.25cqw system-ui;line-height:2.35cqw;width:11.25cqw;border-radius:36px}
+i:last-of-type{background:#a72a3d;color:white}
+.card,#goal,.bonus{position:absolute;bottom:3.1%;color:#fff8e2;background:#103031ef;border-radius:.55cqw;font-size:1.23cqw}
+.card{left:1.9%;padding:.92cqw 1.1cqw;width:21%;--team:#99e8c7}
+#friend{left:auto;right:1.9%;--team:#ff9d97}
+.card.low{--team:#ffce73}
+.card div{display:flex;align-items:center;justify-content:space-between;gap:.5cqw}
+.card b,.card strong,.card em{white-space:nowrap}
+.card b{color:var(--team)}
+.card strong{font-size:1.62cqw}
+.card em{font-style:normal;color:#ffdf86;font-size:1.1cqw}
+.card span{display:block;height:.7cqw;background:#5f8078;border-radius:1cqw;margin-top:.9cqw}
+.card u{display:block;height:100%;border-radius:1cqw;background:var(--team)}
+.bonus{bottom:108%;width:98%;left:1%;padding:.56cqw;color:#65f4c6}
+.low .bonus,.bonus.loss{color:#ffdb75}
+#goal{left:27%;width:46%;bottom:4.3%;padding:.8cqw;font-size:1.4cqw;color:#ffce73}
+small{display:block;font-size:1.25cqw}
+[hidden]{display:none!important}
+.city i{width:max-content;max-width:16.56cqw;white-space:nowrap;font-style:normal;padding:0 .88cqw;border-radius:.55cqw}
+.city i:first-of-type,.city i:nth-of-type(2){background:#103031f2;color:#ffce73;display:flex;align-items:center;gap:.48cqw}
+.city.ready i:first-of-type{background:#ffce73;color:#103031}
+i svg{display:none}
+.city.ready i svg{display:block;width:1.84cqw;height:1.84cqw}
+.city .card{bottom:3.05%;width:19.53%;padding:.47cqw .8cqw .47cqw .47cqw}
+.city .card span{display:none}
+.city .card b{background:#a72a3d;color:#fff8e2;line-height:2.81cqw;width:6.72cqw;font-size:1.16cqw;border-radius:.55cqw}
+.city #friend em{color:var(--team)}
+.city #me{color:#103031;background:#fff8e2}
+.city #me b{background:#136451}
+.city #me em{color:#136451}
+.city .bonus{width:max-content;left:50%;transform:translateX(-50%);padding:.5cqw 1cqw}
+.city #goal,#notice{position:absolute;left:50%;transform:translateX(-50%);bottom:3.61%;width:max-content;max-width:49%;padding:.6cqw 1.56cqw;color:#ffce73;background:#103031f2;line-height:1.35;font-size:1.4cqw;border-radius:.55cqw}
+.city #goal span{display:block;font-size:1.14cqw;color:#fff8e2;margin-top:.38cqw}
+#notice{color:#99e8c7}
+#stageWait{position:absolute;inset:0;z-index:2;display:grid;place-items:center;background:#0925254d;border-radius:16px}
+#stageWait span{background:#103031f5;color:#ffce73;padding:1.1cqw 1.75cqw;border-radius:.55cqw;font-size:clamp(13px,1.65cqw,22px)}
+.city footer{font-size:1.32cqw}
+#bag,#heat{position:absolute;left:50%;transform:translateX(-50%);border-radius:.55cqw;font-size:1.33cqw;display:flex;align-items:center;justify-content:space-evenly}
+#bag{top:3.05%;width:calc(16.875cqw + var(--rail,0cqw));height:3.59cqw;background:#103031f2}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#bag svg{width:2.2cqw;height:2.2cqw}#shot svg{width:2.62cqw;height:2.62cqw}
+#bag strong{font-size:1.56cqw;color:#ffce73}
+#locks{display:flex;align-items:center;justify-content:space-around;width:var(--rail);height:2.03cqw}
+#locks:empty{display:none}
+#locks span{flex:0 1 .94cqw;aspect-ratio:1;border:.156cqw solid #5f8078;border-radius:50%;margin:0 .115cqw;background:#103031}
+#locks .lit{border-color:#c16b2c;background:radial-gradient(circle at 35% 35%,#fff9e1 21%,#ffce73 26%)}
+#bag b{font-size:1.56cqw;color:#fff8e2}
+#bag .cookie{display:flex;align-items:center;gap:.85cqw;border-left:.16cqw solid #5f8078;padding-left:1cqw}
+#bag .cookie:before{content:"";width:1.9cqw;height:1.9cqw;border-radius:50%;background:radial-gradient(circle at 33% 30%,#683527 9%,transparent 11%),radial-gradient(circle at 68% 54%,#683527 12%,transparent 14%),radial-gradient(circle at 32% 71%,#683527 8%,transparent 10%),#ffc665;box-shadow:0 .24cqw #c16b2c}
+#heat{top:12.36%;width:28.28cqw;height:3.125cqw;background:#ab2b14fa;flex-direction:column}
+#heat.warning{width:33.125cqw;height:5.94cqw;font-size:1.25cqw}
+#heat strong{font-size:1.88cqw;color:#ffce73}
+#heat.safe{background:#136451}
+.cinema header,.cinema footer,.cinema small{visibility:hidden}
+.cinema figure>*:not(canvas):not(#shot):not(#veil),.cinema figure:after{display:none!important}
+.cinema figure,.cinema canvas{cursor:default}
+.cinema figure:after{content:none}
+#veil{position:absolute;inset:0;z-index:1;background:black;border-radius:16px;opacity:0}
+#shot{position:absolute;inset:0;overflow:hidden;border-radius:16px}
+#shot:before,#shot div{content:"";position:absolute;background:black;left:0;width:100%;height:4.0625cqw}
+#shot:before{top:0}
+#shot div{bottom:0;display:flex;align-items:center;justify-content:center}
+#shot strong{display:flex;align-items:center;gap:1.02cqw;position:absolute;left:2.44cqw;color:#ffce73;font-size:1.41cqw}
+#shot svg{transform:scale(calc(1 + .1 * var(--pulse)))}
+#shot strong:before,#shot strong:after{content:"✦";position:absolute;font-size:1.04cqw}
+#shot strong:before{left:-.96cqw;top:1.14cqw;opacity:calc(.4 + .6 * var(--pulse))}
+#shot strong:after{left:2.63cqw;top:-.23cqw;opacity:calc(1 - .6 * var(--pulse))}
+#shot span{display:flex;align-items:center;justify-content:center;gap:1.8cqw;font-size:1.56cqw;opacity:var(--reveal)}
+#shot span:before,#shot span:after{content:"";width:3.1cqw;height:.15cqw;background:#ffce73}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="present" viewBox="0 0 32 32">
+ <path d="M16 8C-3 -6 8 16 16 8C24 16 35 -6 16 8Z" fill="#a72a3d" stroke="#ffce73" stroke-width="3"/>
+ <rect x="2" y="11" width="28" height="20" rx="3" fill="#a72a3d"/>
+ <rect y="8" width="32" height="7" rx="2" fill="#fb4853"/>
+ <rect x="13" y="6" width="6" height="25" rx="1" fill="#ffce73"/>
+ <rect x="13" y="8" width="6" height="7" fill="#fff9e1"/>
+</symbol></svg>
+<main><form><b>2P &nbsp; / &nbsp; GREEN</b><h1>두 산타의 선물 찾기</h1><p>호스트 화면의 PIN을 입력하세요</p><input aria-label="참가 PIN" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" autofocus placeholder="000000"><button>게임 참가</button><p id="err"></p></form>
+<section hidden>
+<header>
+ <span id="status"></span>
+ <div id="streamInfo"><span id="fps">– FPS</span><select id="quality" aria-label="화질">
+  <option value="0">빠르게</option><option value="1" selected>보통</option><option value="2">고화질</option>
+ </select></div>
+</header>
+<figure>
+ <canvas id="screen" width="800" height="450" aria-label="게임 화면"></canvas><i><svg><use href="#present"/></svg><span></span></i><i></i><i></i>
+ <div id="bag" hidden><svg><use href="#present"/></svg><span class="sr-only">선물</span><strong></strong><span id="locks" aria-hidden="true"></span><span class="cookie" aria-hidden="true"></span><span class="sr-only">쿠키</span><b></b></div>
+ <div id="shot" hidden><div><strong><svg><use href="#present"/></svg><label></label></strong><span></span></div></div>
+ <div id="heat" hidden><strong></strong><span></span></div>
+ <div class="card" id="me"><div><b>2P 나</b><strong></strong><em></em></div><span><u></u></span><aside class="bonus" hidden></aside></div>
+ <div class="card" id="friend"><div><b>1P 친구</b><strong></strong><em></em></div><span><u></u></span><aside class="bonus" hidden></aside></div>
+ <div id="goal"></div><div id="notice" hidden></div>
+ <div id="veil"></div>
+ <div id="stageWait" role="status" hidden><span>호스트가 구간을 선택하고 있어요</span></div>
+</figure>
+<footer>WASD 이동　Space 점프　F 펀치　B 나누기　클릭 후 마우스 시점　C 시점 초기화</footer>
+<small>펀치로 15 kg 가져오기　·　친구에게 10 kg 나누기　·　음식 +20 kg　·　0 kg 사망</small>
+</section></main>
+<script>
+const $=s=>document.querySelector(s), id=Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-')
+const canvas=$('#screen'),context=canvas.getContext('2d',{alpha:false}),quality=$('#quality')
+let key=0,act=0,x=-145,y=5,session,city=false,help=false,lastView,bearing=0,cinema=false,fadeInUntil=0
+const map={KeyA:1,KeyD:2,KeyS:4,KeyW:8,Space:16,KeyF:32,KeyG:64,KeyB:128}
+const stageWait=$('#stageWait')
+const canPlay=()=>session?.displayed&&!cinema&&stageWait.hidden&&!session.paused
+onkeydown=e=>{
+ if(!canPlay()||e.repeat||e.target===quality)return
+ if(e.code==='KeyC'){x=bearing;y=0;queueInput(true)}
+ if(city&&e.code==='KeyH')help=!help
+ let b=map[e.code]
+ if(!b)return
+ e.preventDefault()
+ if(b<16)key|=b;else act|=b
+ queueInput(true)
+}
+onkeyup=e=>{if(map[e.code]){key&=~map[e.code];queueInput(true)}}
+onblur=()=>{key=act=0;queueInput(true)}
+quality.onchange=()=>{quality.blur();queueInput(true)}
+canvas.onmousedown=e=>{
+ if(!canPlay())return
+ if(document.pointerLockElement===canvas){act|=e.button===2?64:32;queueInput(true)}
+ else canvas.requestPointerLock?.()
+}
+oncontextmenu=e=>e.preventDefault()
+onmousemove=e=>{
+ if(!canPlay()||!(document.pointerLockElement===canvas||e.target===canvas&&e.buttons&1))return
+ x=(x+e.movementX*.14)%360
+ y=Math.max(-84,Math.min(84,y+e.movementY*.13))
+ session.aiming=true
+ queueInput()
+}
+function weightCard(selector,kg,running,moving,gain,speed,profile,delta){
+ const card=$(selector),bonus=card.querySelector('.bonus')
+ card.classList.toggle('low',!city&&kg<=20)
+ card.querySelector('strong').textContent=kg+' kg'
+ const state=profile<0?'누움':speed>.25?speed+' m/s':profile>=5?'구르기':profile===4?'무거움':profile===2?'가벼움':'보통'
+ card.querySelector('em').textContent=city?state:!running?'대기':moving?'-1.4/s':'-0.25/s'
+ card.querySelector('u').style.width=(100*kg/160)+'%'
+ const event=city?(delta?(delta>0?'+':'')+delta+' kg':''):
+             kg<=20?(selector==='#me'?'위험! 음식을 찾으세요':'친구 위험! B로 10 kg 나누기'):
+             gain>0?'음식 +'+gain+' kg':speed>.25?'구르기 '+speed+' m/s':kg>=125?'이동하면 구르기':''
+ bonus.hidden=!running||!event
+ bonus.classList.toggle('loss',delta<0)
+ bonus.textContent=event
+}
+function routeStatus(fields,playing){
+ const [cookies,total,,,active,seconds,safe]=fields.slice(35,42).map(Number)
+ $('#bag').hidden=false
+ $('#bag strong').textContent=fields[43]+'/'+fields[25]
+ $('#bag b').textContent=cookies+'/'+total
+ const rail=$('#locks'),lit=+fields[48],locks=+fields[49]||0
+ if(rail.childElementCount!==locks){
+   $('#bag').style.setProperty('--rail',Math.min(100,locks*19)/12.8+'cqw')
+   rail.replaceChildren(...Array.from({length:locks},()=>document.createElement('span')))
+ }
+ for(let i=0;i<locks;i++)rail.children[i].classList.toggle('lit',i<lit)
+ const heat=$('#heat')
+ heat.hidden=!playing||!active
+ if(heat.hidden)return
+ const warning=!safe&&seconds<3
+ heat.classList.toggle('warning',warning)
+ heat.classList.toggle('safe',!!safe)
+ $('#heat strong').hidden=!warning
+ $('#heat strong').textContent='폭염경보　 '+Math.ceil(3-seconds)+'초 후 시작'
+ $('#heat span').textContent=safe?'그늘 도착　·　체중 회복 완료':warning?
+  '두 산타의 체중이 초당 0.5 kg씩 줄어요':'폭염경보　·　초당 -0.5 kg'
+}
+const decode=v=>new TextDecoder().decode(Uint8Array.from(atob(v),c=>c.charCodeAt(0)))
+function showShot(fields){
+ const [gifts,active,elapsed,preview,ready]=fields.slice(43)
+ const shot=$('#shot')
+ if(cinema&&active!=='1')fadeInUntil=performance.now()+120
+ cinema=active==='1'
+ const raw=fields[52]==='1'?0:cinema?Math.max((.12-Math.abs(elapsed-.5))/.1,(elapsed-2.86)/.14):(fadeInUntil-performance.now())/120
+ const fade=Math.min(1,Math.max(0,raw))
+ $('#veil').style.opacity=fade*fade*(3-2*fade)
+ $('section').classList.toggle('cinema',cinema)
+ $('section').classList.toggle('ready',ready==='1')
+ shot.hidden=!cinema
+ if(!cinema)return
+ key=act=0
+ shot.style.setProperty('--pulse',.5+.5*Math.sin(elapsed*6.4))
+ shot.style.setProperty('--reveal',Math.max(0,Math.min(1,(elapsed-.5)/.32)))
+ $('#shot label').textContent='선물　'+gifts+'/'+fields[25]
+ $('#shot span').textContent=decode(preview)
+}
+function hud(fields){
+ const [level,time,a,b,m,n,t,...coords]=fields
+ const [dead,respawn,started,redMove,greenMove,redGain,greenGain,redSpeed,greenSpeed]=coords.slice(9,18).map(Number)
+ const [count,title,hint,label,notice,view,yaw,pitch,target,redDelta]=fields.slice(25)
+ city=Boolean(count)
+ $('section').classList.toggle('city',city)
+ stageWait.hidden=fields[50]!=='1'
+ if(!stageWait.hidden)stageWait.firstElementChild.textContent=fields[51]==='1'?'호스트가 게임을 일시정지했어요':'호스트가 구간을 선택하고 있어요'
+ showShot(fields)
+ if(cinema)return
+ document.querySelectorAll('i').forEach((el,i)=>{
+   const [left,top,arrow]=coords.slice(i*3,i*3+3).map(Number)
+   el.hidden=arrow===2||t!=='0'
+   if(el.hidden)return
+   el.style.left=left/12.8+'%';el.style.top=top/7.2+'%'
+   const text=i===2?'1P   '+a+' kg':city?decode(label):i===0?m+' kg 이상':n+' kg 이하'
+   const labelEl=i===0?el.querySelector('span'):el
+   labelEl.textContent=arrow===-1?'<  '+text:arrow===1?text+'  >':text
+ })
+ const running=started&&t==='0'
+ weightCard('#me',b,running,greenMove,greenGain,greenSpeed,+n,-redDelta)
+ weightCard('#friend',a,running,redMove,redGain,redSpeed,+m,+redDelta)
+ if(city){
+   routeStatus(fields,t==='0')
+   bearing=+target
+   if(lastView!==view){lastView=view;x=+yaw;y=+pitch}
+   $('#status').textContent=level.padStart(2,'0')+'　'+decode(title)+'　 '+time+'　 2P 연결됨'
+   const goal=$('#goal')
+   goal.textContent=[decode(hint),'','다시 배달하러 출발!','다시 도전해요',(dead+1)+'P 산타가 0 kg이 됐어요'][t]
+   goal.hidden=!goal.textContent.trim()||(t==='0'&&!!notice)
+   if(+t>=2){
+     const details=document.createElement('span')
+     details.textContent=t==='2'?'선물 '+count+'개 회수　·　기록 '+fields[42]+'초':'호스트가 R을 누르면 다시 도전해요'
+     goal.append(details)
+   }
+   $('#notice').hidden=t!=='0'||!notice
+   $('#notice').textContent=decode(notice)
+   $('footer').textContent=help?'WASD 이동　Space 점프　클릭 시점　B 던지기　F 펀치　H 닫기':'클릭 시점　 H 조작법'
+   $('small').hidden=!help
+   $('small').textContent='G 또는 우클릭 눕기 / 일어서기　 C 방향 보기　 Esc 커서　 호스트 R 구간 재시도'
+   return
+ }
+ $('#goal').hidden=false
+ $('#bag').hidden=$('#heat').hidden=true
+ const stage=['별빛 승강기','빙하 협곡','굴뚝 위의 별'][level-1]
+ const minimum=['왼쪽 발판','다리 입구','바닥'][level-1]+' '+m+' kg 이상'
+ const maximum=['승강기','징검다리 건너','계단을 올라 굴뚝 위'][level-1]+' '+n+' kg 이하'
+ $('#goal').textContent=[minimum+'　/　'+maximum,'두 별 성공!','탈출 성공!','시간 초과',(dead+1)+'P 산타가 0 kg으로 쓰러졌어요　'+respawn+'초 후 함께 재시작'][t]
+ $('#status').textContent='0'+level+' / 03　 '+stage+'　 '+time+'　 2P 연결됨'
+}
+function disconnect(s,reason){
+ if(s!==session)return
+ session=null
+ clearTimeout(s.timer)
+ clearTimeout(s.watchdog)
+ s.controller.abort()
+ s.pending=null
+ key=act=0
+ cinema=false
+ if(document.pointerLockElement===canvas)document.exitPointerLock()
+ $('section').hidden=true
+ $('form').hidden=false
+ $('#err').textContent=reason+' · 다시 참가해 주세요'
+ $('input').focus()
+}
+function failure(status){
+ return ({403:'PIN을 확인하세요',409:'2P가 이미 접속 중입니다',429:'5초 후 다시 시도하세요'})[status]||'호스트 연결을 확인하세요'
+}
+function post(s,path,values){
+ return fetch(path,{method:'POST',headers:{'X-Santa':values.join(',')},signal:s.controller.signal,cache:'no-store',redirect:'error'})
+}
+
+// Send transitions immediately. Mouse deltas and acknowledgements share one in-flight request.
+function queueInput(immediate=false){
+ const s=session
+ if(!s)return
+ if(immediate)s.urgent=true
+ if(s.sending)return
+ clearTimeout(s.timer)
+ const cadence=key||s.aiming||s.ack!==s.sentAck?1000/60:160
+ const due=Math.min(s.sentAt+cadence,s.ackDue)
+ const wait=due-performance.now()
+ if(s.urgent||wait<=0)sendInput(s)
+ else s.timer=setTimeout(()=>sendInput(s),wait)
+}
+async function sendInput(s){
+ if(s!==session||s.sending)return
+ s.sending=true
+ s.urgent=s.aiming=false
+ const mask=canPlay()?key|act:0
+ act=0
+ s.sentAt=performance.now()
+ s.sentAck=s.ack
+ s.ackDue=Infinity
+ const timeout=setTimeout(()=>disconnect(s,'조작 응답 시간이 초과됐어요'),3500)
+ try{
+  const r=await post(s,'/input',[s.pin,id,mask,x.toFixed(2),y.toFixed(2),s.sentAck,quality.value])
+  if(s!==session)return
+  if(r.status!==204)return disconnect(s,failure(r.status))
+  if(!s.connected){
+   s.connected=true
+   watchStream(s)
+   readStream(s).catch(()=>disconnect(s,'영상 연결이 끊어졌어요'))
+  }
+ }catch{disconnect(s,failure())}
+ finally{
+  clearTimeout(timeout)
+  s.sending=false
+  if(s===session)queueInput()
+ }
+}
+function watchStream(s){
+ clearTimeout(s.watchdog)
+ s.watchdog=setTimeout(()=>disconnect(s,'영상 응답 시간이 초과됐어요'),6000)
+}
+
+// A browser read may contain part of a header, several records, or both.
+async function readStream(s){
+ const r=await post(s,'/stream',[s.pin,id])
+ if(s!==session)return
+ if(r.status!==200||!r.body)return disconnect(s,failure(r.status))
+ const reader=r.body.getReader(),header=new Uint8Array(12),words=new DataView(header.buffer)
+ const text=new TextDecoder()
+ let target=header,used=0,seq,hudLength
+ try{
+  while(s===session){
+   const {value,done}=await reader.read()
+   if(s!==session)return
+   if(done)return disconnect(s,'호스트가 영상을 종료했어요')
+   let offset=0
+   while(offset<value.length){
+    const n=Math.min(value.length-offset,target.length-used)
+    target.set(value.subarray(offset,offset+n),used)
+    used+=n
+    offset+=n
+    if(used!==target.length)continue
+    used=0
+    if(target===header){
+     seq=words.getUint32(0,true)
+     hudLength=words.getUint32(4,true)
+     const jpegLength=words.getUint32(8,true)
+     if(!hudLength||hudLength>65536||!jpegLength||jpegLength>4194304)throw Error('Invalid frame size')
+     target=new Uint8Array(hudLength+jpegLength)
+    }else{
+     const fields=text.decode(target.subarray(0,hudLength)).split(',')
+     if(fields.length<25)throw Error('Invalid HUD')
+     // Acknowledge receipt independently of JPEG decode, including idle and cinematic frames.
+     s.ack=seq
+     s.ackDue=Math.min(s.ackDue,performance.now()+12)
+     s.paused=fields[44]==='1'||fields[50]==='1'
+     if(s.paused)key=act=0
+     watchStream(s)
+     queueInput()
+     s.pending={seq,fields,jpeg:target.subarray(hudLength)}
+     if(!s.decoding)display(s)
+     target=header
+    }
+   }
+  }
+ }finally{reader.releaseLock()}
+}
+
+// Only one JPEG is decoding and at most one newer frame is waiting.
+async function display(s){
+ s.decoding=true
+ try{
+  while(s===session&&s.pending){
+   const frame=s.pending
+   s.pending=null
+   const bitmap=await createImageBitmap(new Blob([frame.jpeg],{type:'image/jpeg'}))
+   try{
+    if(s!==session)return
+    if(canvas.width!==bitmap.width||canvas.height!==bitmap.height){
+     canvas.width=bitmap.width
+     canvas.height=bitmap.height
+    }
+    context.drawImage(bitmap,0,0)
+    canvas.dataset.seq=frame.seq
+    hud(frame.fields)
+   }finally{bitmap.close()}
+   const now=performance.now()
+   if(!s.displayed){
+    s.displayed=true
+    s.fpsAt=now
+    $('section').hidden=false
+    $('form').hidden=true
+    $('input').value=''
+    queueInput(true)
+   }
+   s.frames++
+   if(now-s.fpsAt>=1000){
+    $('#fps').textContent=Math.round(1000*s.frames/(now-s.fpsAt))+' FPS'
+    s.frames=0
+    s.fpsAt=now
+   }
+  }
+ }catch{disconnect(s,'영상 표시를 확인하세요')}
+ finally{s.decoding=false}
+}
+$('form').onsubmit=e=>{
+ e.preventDefault()
+ if(session||!/^\d{6}$/.test($('input').value))return
+ x=-145;y=5;lastView=undefined;bearing=fadeInUntil=0
+ key=act=0;cinema=help=false
+ $('#err').textContent='연결 중…'
+ $('#fps').textContent='– FPS'
+ session={pin:$('input').value,controller:new AbortController(),ack:0,sentAck:0,sentAt:0,ackDue:Infinity,frames:0}
+ queueInput(true)
+}
+onpagehide=()=>{if(session)disconnect(session,'접속이 종료됐어요')}
+</script></html>
