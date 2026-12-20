@@ -30,7 +30,7 @@ namespace TwoSantas.Game
             var v=santa.Body.linearVelocity;
             return v.x*v.x+v.z*v.z>.04f || (Mathf.Abs(v.y)>.5f&&(IslandCity||!Riding(santa,map.LiftY)));
         }
-        bool Playing => !won&&!expired&&transition<=0&&starved<0;
+        bool Playing => !Cutscene&&!won&&!expired&&transition<=0&&starved<0;
         public int Stage {get; private set;}
         internal bool IslandCity { get; set; }
         WinterCourse map;
@@ -100,7 +100,7 @@ namespace TwoSantas.Game
                 ScreenshotFolder=Path.Combine(Application.temporaryCachePath,survival?"SnowWeight":"SnowMotion");
                 Directory.CreateDirectory(ScreenshotFolder);
                 Time.captureFramerate=30;
-                StartCoroutine(Capture(IslandCity?(survival?3300:420):(survival?1500:660)));
+                StartCoroutine(Capture(IslandCity?(survival?5200:720):(survival?1500:660)));
                 StartCoroutine(survival?DemoSurvival():DemoWalk());
             }
             if(Array.IndexOf(args,"-santaTour")>=0)
@@ -180,6 +180,11 @@ namespace TwoSantas.Game
                 a.Punch.Swung+=()=>music.PlayOneShot(thump,.64f);
                 a.Punch.Landed+=b=>{shake=.12f;music.PlayOneShot(tap);};
             }
+            if(IslandCity)
+            {
+                BuildGifts();
+                BuildClues();
+            }
         }
         V SpawnAt(int i)=>IslandCity?CityRoute.Spawn(Stage,i):map.start+new V(i==0?-.58f:.58f,0,i==0?0:1.55f);
         bool Riding(Santa a,float h)
@@ -224,7 +229,7 @@ namespace TwoSantas.Game
         }
         void FixedUpdate()
         {
-            if(!map||starved>=0||won||expired)return;
+            if(!map||Cutscene||starved>=0||won||expired)return;
             if(IslandCity)
             {
                 if(Playing&&started)
@@ -321,6 +326,12 @@ namespace TwoSantas.Game
         void OnApplicationFocus(bool hasFocus){if(!hasFocus)FreeMouse();}
         void Update()
         {
+            if(Cutscene)
+            {
+                if(Keyboard.current?.escapeKey.wasPressedThisFrame==true)FreeMouse();
+                TickShot();
+                return;
+            }
             // A punch can have depleted the target during the last physics tick.
             if(Playing)CheckDeath();
             var keys=Keyboard.current;
@@ -450,8 +461,17 @@ namespace TwoSantas.Game
         void LateUpdate()
         {
             shake=Mathf.Max(0,shake-Time.deltaTime);
-            if(!framingCity)Follow(cams[0],focus);
-            if(link!=null)Follow(cams[1],1);
+            if(IslandCity)
+            {
+                StepClues();
+                AnimateGift();
+            }
+            if(Cutscene||IslandCity&&won)FilmGift();
+            else
+            {
+                if(!framingCity)Follow(cams[0],focus);
+                if(link!=null)Follow(cams[1],1);
+            }
             if(IslandCity)UpdateHeatSky();
             var me=actors[focus];
             if(Playing&&Time.time>nextStep&&me.FixedInput.Move.sqrMagnitude>.15f&&Mathf.Abs(me.Body.linearVelocity.y)<.15f)
@@ -470,6 +490,7 @@ namespace TwoSantas.Game
             if(alarm)Destroy(alarm); if(fall)Destroy(fall);
             if(bellySpring)Destroy(bellySpring);
             if(steelSpring)Destroy(steelSpring);
+            if(IslandCity){ClearClues();DisposeDials();}
             if(springSound)Destroy(springSound);if(boltSound)Destroy(boltSound);
             if(pill)Destroy(pill); if(font)Destroy(font);
         }

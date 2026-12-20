@@ -16,12 +16,7 @@ namespace TwoSantas.Game
         }
         float CityDelta(int i)=>Time.time<cityTransferUntil?(i==0?redTransfer:-redTransfer):0;
 
-        string CityToast(int viewer)
-        {
-            var message=CityMessage(viewer);
-            if(!string.IsNullOrEmpty(message))return message;
-            return ThrowPending?"받는 산타가 공에 닿으면 체중이 늘어요":"";
-        }
+        string CityToast(int viewer)=>CityMessage(viewer)??"";
 
         // The guest uses the same projection and safe margins on a 1280 x 720 canvas.
         void PlaceCityMarkers(Camera view,int viewer,float w,float h,bool invite=false,bool showHelp=false)
@@ -71,8 +66,14 @@ namespace TwoSantas.Game
                 string text=goal?CityLabel(focus):$"{2-focus}P   {ShownKg(1-focus):0.0} kg";
                 if(mark.arrow!=0)text=mark.arrow<0?"<   "+text:text+"   >";
                 var rect=new Rect(mark.x-(goal?106:70),mark.y-16,goal?212:140,32);
-                Paint(rect,goal?Honey:focus==0?Pine:Ruby);
-                FitCityText(rect,text,goal?17:16,goal?Ink:Cream);
+                Paint(rect,goal?(GiftReady?Honey:Ink):focus==0?Pine:Ruby);
+                if(goal&&GiftReady)
+                {
+                    GiftIcon(rect.x+22,rect.center.y,.72f);
+                    rect.xMin+=34;
+                    rect.xMax-=7;
+                }
+                FitCityText(rect,text,goal?17:16,goal?(GiftReady?Ink:Honey):Cream);
             }
         }
 
@@ -90,7 +91,7 @@ namespace TwoSantas.Game
             float kg=ShownKg(i),y=h-84;
             int profile=CityProfile(i);
             Color accent=i==0?Coral:Mint;
-            string state=profile<0?"배 준비":actors[i].IsRolling?$"{actors[i].RollSpeed:0.0} m/s":
+            string state=profile<0?"누움":actors[i].IsRolling?$"{actors[i].RollSpeed:0.0} m/s":
                 profile>=5?"구르기":profile==4?"무거움":profile==2?"가벼움":"보통";
             Paint(new Rect(x,y,266,52),Ink);
             Paint(new Rect(x+14,y+11,66,29),i==0?Ruby:Pine);
@@ -107,19 +108,83 @@ namespace TwoSantas.Game
         static readonly Color Crust=new Color32(193,107,44,255),Dough=new Color32(255,198,101,255),
             Chocolate=new Color32(104,53,39,255),HeatRed=new Color32(171,43,20,249);
 
-        void CookieBag(float x)
+        // Keep the crimson box, gold ribbon and two loops readable even at waypoint size.
+        void GiftIcon(float x,float y,float scale)
         {
-            Paint(new Rect(x,22,302,56),Ink);
-            Paint(new Rect(x+15,34,32,33),Crust);
-            Paint(new Rect(x+16,33,30,30),Dough);
-            Paint(new Rect(x+23,39,6,6),Chocolate);
-            Paint(new Rect(x+33,46,7,7),Chocolate);
-            Paint(new Rect(x+23,51,5,5),Chocolate);
-            Type(new Rect(x+52,22,89,56),CargoLoaded?"적재 완료":"공동 쿠키",17,CargoLoaded?Mint:Cream);
-            Type(new Rect(x+141,22,60,56),$"{CookieCount}/{CookieTotal}",22,Cream);
-            var load=new Rect(x+207,33,81,34);
-            Paint(load,CargoLoaded?Mint:Honey);
-            Type(load,$"{(CargoLoaded?"+":"")}{CookieLoad} kg",17,Ink);
+            void Part(float dx,float dy,float w,float h,Color color,float radius=1)
+            {
+                var r=new Rect(x+dx*scale,y+dy*scale,w*scale,h*scale);
+                if(QualitySettings.activeColorSpace==ColorSpace.Linear)color=color.linear;
+                GUI.DrawTexture(r,pill,ScaleMode.StretchToFill,true,0,color,0,radius*scale);
+            }
+            Part(-12,-15,11,9,Honey,4);
+            Part(1,-15,11,9,Honey,4);
+            Part(-9,-12,5,4,Ruby,2);
+            Part(4,-12,5,4,Ruby,2);
+            Part(-14,-5,28,20,Ruby,3);
+            Part(-16,-8,32,7,new Color32(251,72,83,255),2);
+            Part(-3,-10,6,25,Honey);
+            Part(-3,-8,6,7,Cream);
+        }
+
+        void CityHeader(float cx)
+        {
+            Paint(new Rect(24,22,348,56),Ink);
+            FitCityText(new Rect(34,22,207,56),CityTitle,19,Cream);
+            Paint(new Rect(243,38,2,24),Track);
+            FitCityText(new Rect(248,22,116,56),ClockText,23,Honey);
+
+            float x=cx-181;
+            Paint(new Rect(x,22,362,56),Ink);
+            GiftIcon(x+34,50,1.07f);
+            Type(new Rect(x+58,22,52,56),"선물",17,Cream);
+            Type(new Rect(x+108,22,72,56),$"{GiftCount}/{CityStageCount}",22,Honey);
+            Paint(new Rect(x+189,38,2,24),Track);
+            Paint(new Rect(x+210,37,26,27),Crust);
+            Paint(new Rect(x+211,36,24,24),Dough);
+            Paint(new Rect(x+217,41,5,5),Chocolate);
+            Paint(new Rect(x+225,46,5,5),Chocolate);
+            Paint(new Rect(x+216,51,4,4),Chocolate);
+            Type(new Rect(x+241,22,52,56),"쿠키",17,Cream);
+            Type(new Rect(x+292,22,54,56),$"{CookieCount}/{CookieTotal}",20,Cream);
+        }
+
+        void CityCinema(float w,float h)
+        {
+            const float bar=52;
+            GUI.DrawTexture(new Rect(0,0,w,bar),pill,ScaleMode.StretchToFill,false,0,Color.black,0,0);
+            GUI.DrawTexture(new Rect(0,h-bar,w,bar),pill,ScaleMode.StretchToFill,false,0,Color.black,0,0);
+            float mid=h-bar*.5f,cx=w*.5f;
+            float pulse=.5f+.5f*Mathf.Sin(ShotTime*6.4f);
+            GiftIcon(48,mid,1+.1f*pulse);
+            Spark(25,mid+6,3+3*pulse);
+            Spark(70,mid-11,6-3*pulse);
+            Type(new Rect(77,h-bar,112,bar),$"선물   {GiftCount}/{CityStageCount}",18,Honey);
+            float reveal=Mathf.SmoothStep(0,1,(ShotTime-.5f)/.32f);
+            Color gold=Color.Lerp(Color.black,Honey,reveal);
+            Paint(new Rect(cx-210,mid,40,2),gold);
+            Paint(new Rect(cx+170,mid,40,2),gold);
+            FitCityText(new Rect(cx-166,h-bar,332,bar),PreviewTitle,20,Color.Lerp(Color.black,Cream,reveal));
+
+            void Spark(float x,float y,float size)
+            {
+                Paint(new Rect(x-1,y-size,2,size*2),Honey);
+                Paint(new Rect(x-size,y-1,size*2,2),Honey);
+            }
+        }
+
+        bool wasFilming;
+        float fadeInUntil;
+        void FinishCityHud(float w,float h)
+        {
+            // Cover the switch from pickup to flyover, then ease back into the player camera.
+            if(wasFilming&&!Cutscene)fadeInUntil=Time.unscaledTime+.12f;
+            wasFilming=Cutscene;
+            float fade=Cutscene?Mathf.Max((.12f-Mathf.Abs(ShotTime-.5f))/.10f,(ShotTime-2.86f)/.14f):
+                (fadeInUntil-Time.unscaledTime)/.12f;
+            if(fade<=0)return;
+            var black=new Color(0,0,0,Mathf.SmoothStep(0,1,fade));
+            GUI.DrawTexture(new Rect(0,0,w,h),pill,ScaleMode.StretchToFill,true,0,black,0,0);
         }
 
         void HeatBanner(float cx)
@@ -131,12 +196,12 @@ namespace TwoSantas.Game
                 var alert=new Rect(cx-212,89,424,76);
                 Paint(alert,HeatRed);
                 Type(new Rect(alert.x,93,424,36),$"폭염경보     {Mathf.CeilToInt(CityRoute.WarningSeconds-HeatSeconds)}초 후 시작",24,Honey);
-                Type(new Rect(alert.x,128,424,30),$"두 산타 모두 다리 정상까지 초당 {MassPool.HeatRate:0.0} kg씩 줄어요",16,Cream);
+                Type(new Rect(alert.x,128,424,30),$"두 산타의 체중이 초당 {MassPool.HeatRate:0.0} kg씩 줄어요",16,Cream);
                 return;
             }
             var badge=new Rect(cx-181,89,362,40);
             Paint(badge,safe?Pine:HeatRed);
-            Type(badge,safe?"그늘 도착   ·   줄어든 체중 회복 완료":$"폭염경보   ·   다리 정상까지 초당 -{MassPool.HeatRate:0.0} kg",17,Cream);
+            Type(badge,safe?"그늘 도착   ·   체중 회복 완료":$"폭염경보   ·   초당 -{MassPool.HeatRate:0.0} kg",17,Cream);
         }
 
         void CityControls()
@@ -144,23 +209,18 @@ namespace TwoSantas.Game
             Paint(new Rect(24,88,338,230),Ink);
             Type(new Rect(24,98,338,30),"조작법     ·     H 닫기",18,Honey);
             Type(new Rect(24,134,338,25),"WASD  이동      Space  점프",16,Cream);
-            Type(new Rect(24,161,338,25),"클릭  시점      C  목표 보기      Esc  커서",16,Cream);
-            Type(new Rect(24,188,338,25),"B  최대 20 kg 던지기     F  15 kg 뺏기",16,Cream);
-            Type(new Rect(24,215,338,25),"G  배 내밀기 / 일어서기 · 위에서 당기기",16,Cream);
+            Type(new Rect(24,161,338,25),"클릭  시점      C  방향 보기      Esc  커서",16,Cream);
+            Type(new Rect(24,188,338,25),"B  던지기      F  펀치",16,Cream);
+            Type(new Rect(24,215,338,25),"G  눕기 / 일어서기 / 당기기",16,Cream);
             Type(new Rect(24,242,338,25),"R  구간 재시도      Shift + R  처음부터",16,Cream);
-            Type(new Rect(24,277,338,28),$"쿠키 한 개 {CityRoute.CookieKg} kg    ·    둘이 함께 {CookieTotal}개 모으기",16,Honey);
+            Type(new Rect(24,277,338,28),Remote?"L  연결 종료":"Tab  교대      L  두 컴퓨터 연결",16,Honey);
         }
 
         void CityHud(float w,float h,bool invite)
         {
             float cx=w*.5f,cy=h*.5f;
-            Paint(new Rect(24,22,310,56),Ink);
-            Type(new Rect(32,24,84,50),$"{Stage+1:00} / {CityStageCount:00}",17,Honey);
-            FitCityText(new Rect(116,24,208,50),CityTitle,20,Cream);
-            CookieBag(cx-236);
-            Paint(new Rect(cx+80,22,156,56),Ink);
-            Type(new Rect(cx+88,22,48,56),"기록",16,Honey);
-            FitCityText(new Rect(cx+130,22,103,56),ClockText,25,Cream);
+            if(Cutscene){CityCinema(w,h);return;}
+            CityHeader(cx);
 
             if(won||starved>=0)
             {
@@ -181,13 +241,14 @@ namespace TwoSantas.Game
             }
             CityWeightCard(focus,24,h);
             CityWeightCard(1-focus,w-290,h);
-            Paint(new Rect(cx-320,h-96,640,74),Ink);
-            FitCityText(new Rect(cx-314,h-91,628,35),CityHint(focus),19,Honey);
-            string mouse=Cursor.lockState==CursorLockMode.Locked?"Esc 커서":"클릭 시점";
-            string swap=Remote?"":"     Tab 교대";
-            string controls=Stage==0?$"WASD 이동     Space 점프     {mouse}     B 던지기":
-                "B 던지기     F 펀치     C 목표 보기     R 재시도";
-            FitCityText(new Rect(cx-314,h-56,628,26),controls+swap+(help?"     H 닫기":"     H 조작법"),15,Cream);
+            string clue=CityHint(focus);
+            bool hasClue=!string.IsNullOrWhiteSpace(clue);
+            Paint(new Rect(cx-320,h-(hasClue?96:84),640,hasClue?74:52),Ink);
+            if(hasClue)FitCityText(new Rect(cx-314,h-91,628,35),clue,19,Honey);
+            string controls="WASD 이동    Space 점프    B 던지기    F 펀치    G 눕기";
+            if(!Remote)controls+="    Tab 교대";
+            controls+=help?"    H 닫기":"    H 조작법";
+            FitCityText(new Rect(cx-314,h-(hasClue?56:71),628,26),controls,15,Cream);
             string message=CityToast(focus);
             if(message.Length>0)
             {

@@ -1,0 +1,274 @@
+using UnityEngine;
+using static TwoSantas.Game.CityRoute;
+using V=UnityEngine.Vector3;
+
+namespace TwoSantas.Game
+{
+    public sealed partial class SnowRun
+    {
+        int GiftCount=>finalShot||won?CityStageCount:Stage;
+        bool GiftReady {get;set;}
+        bool Cutscene {get;set;}
+        float ShotTime {get;set;}
+        string PreviewTitle=>finalShot?"마지막 선물":Stage==HotBridge?"한낮의 그늘":CityTitle;
+
+        Transform present,lid,padlock,shackle,burst;
+        readonly Transform[] flecks=new Transform[32];
+        readonly V[] eyes=new V[2];
+        readonly Quaternion[] views=new Quaternion[2];
+        float released,knock,normalRate;
+        bool finalShot,wasNear;
+        static readonly Color Wrap=new Color32(220,30,62,255),Ribbon=new Color32(255,201,50,255);
+
+        void BuildGifts()
+        {
+            BuildBalance();
+            present=Fixture("Delivery",V.zero);
+            Bar(present,Wrap,new V(0,.34f,0),new V(.84f,.68f,.84f));
+            Bar(present,Ribbon,new V(0,.34f,0),new V(.15f,.69f,.86f));
+            Bar(present,Ribbon,new V(0,.34f,0),new V(.86f,.69f,.15f));
+            lid=Fixture("Ribbon",V.zero);
+            lid.SetParent(present,false);
+            Bar(lid,new Color32(143,25,48,255),V.down*.09f,new V(.87f,.045f,.87f));
+            Bar(lid,new Color32(247,48,76,255),V.zero,new V(.94f,.18f,.94f));
+            Bar(lid,Ribbon,V.zero,new V(.16f,.2f,.95f));
+            Bar(lid,Ribbon,V.zero,new V(.95f,.2f,.16f));
+            for(int sign=-1;sign<=1;sign+=2)
+            {
+                // Faceted ribbon loops seen edge-on from the road.
+                V a=new V(0,.16f,0);
+                for(int n=1;n<=10;n++)
+                {
+                    float angle=n*Mathf.PI*.2f;
+                    float x=.17f*(1-Mathf.Cos(angle));
+                    V b=new V(sign*x,.16f+.48f*x+.10f*Mathf.Sin(angle),0);
+                    var strip=Bar(lid,Ribbon,(a+b)*.5f,new V(.045f,(a-b).magnitude+.017f,.15f));
+                    strip.localRotation=Quaternion.FromToRotation(V.up,b-a);
+                    a=b;
+                }
+            }
+            map.Art.Part(lid,"Knot",map.Art.Ball,Ribbon,V.up*.19f,V.one*.23f);
+            padlock=Fixture("Lock",V.zero);
+            padlock.SetParent(present,false);
+            padlock.localPosition=new V(0,.31f,-.465f);
+            Bar(padlock,Iron,V.zero,new V(.33f,.24f,.081f));
+            Bar(padlock,Enamel,new V(0,.015f,-.05f),new V(.075f,.078f,.025f));
+            Bar(padlock,Enamel,new V(0,-.042f,-.05f),new V(.04f,.065f,.025f));
+            shackle=Fixture("Shackle",V.zero);
+            shackle.SetParent(padlock,false);
+            Bar(shackle,Iron,new V(0,.24f,0),new V(.225f,.05f,.048f));
+            for(int s=-1;s<=1;s+=2)
+                Bar(shackle,Iron,new V(s*.09f,.17f,0),new V(.045f,.15f,.048f));
+            burst=Fixture("Paper stars",V.zero);
+            for(int j=0;j<flecks.Length;j++)
+                flecks[j]=Bar(burst,j%3==0?Wrap:j%3==1?Enamel:Ribbon,V.zero,V.one);
+        }
+
+        void ResetGifts()
+        {
+            GiftReady=finalShot=wasNear=false;
+            knock=LastMissTime=-10;
+            seated[0]=seated[1]=-1;
+            ResetBalance();
+            foreach(var camera in cams)camera.fieldOfView=66;
+            present.gameObject.SetActive(true);
+            burst.gameObject.SetActive(false);
+        }
+        void SolveGift()
+        {
+            if(GiftReady)return;
+            GiftReady=true;
+            released=Time.time;
+            music.PlayOneShot(tap,.76f);
+            if(tour)Debug.Log($"City unlocked {Stage+1} frame {Time.frameCount}");
+        }
+        void TouchGift()
+        {
+            bool near=false;
+            V at=GiftSpot(Stage);
+            for(int i=0;i<2;i++)
+            {
+                V p=actors[i].Feet;
+                if(Mathf.Abs(p.y-at.y)>.56f||Distance(p,at)>.99f)continue;
+                near=true;
+                if(!GiftReady)continue;
+                BeginShot(at);
+                return;
+            }
+            if(near&&!wasNear)
+            {
+                knock=Time.time;
+                music.PlayOneShot(thump,.55f);
+            }
+            wasNear=near;
+        }
+        void AnimateGift()
+        {
+            if(won)return;
+            bool pickup=Cutscene&&ShotTime<.5f;
+            bool show=!finalShot||pickup;
+            present.gameObject.SetActive(show);
+            burst.gameObject.SetActive(pickup||finalShot);
+            if(pickup||finalShot)
+            {
+                float t=ShotTime;
+                for(int j=0;j<flecks.Length;j++)
+                {
+                    float a=j*2.4f,s=1.3f+(j%6)*(finalShot?.26f:.68f);
+                    var flake=flecks[j];
+                    if(finalShot&&ShotTime>.5f)t=(ShotTime+j*.11f)%1.56f;
+                    flake.localPosition=new V(Mathf.Sin(a)*s*t,1+(finalShot?3+j%4:5+j%7)*t-6*t*t,Mathf.Cos(a)*s*t);
+                    flake.localRotation=Quaternion.Euler(j*12+t*560,a*40,t*415);
+                    flake.localScale=new V(.074f,.135f,.024f)*(finalShot?1.55f:1);
+                }
+            }
+            if(!show)return;
+            float p=pickup?ShotTime*2:0;
+            float open=pickup?1:GiftReady?Mathf.SmoothStep(0,1,(Time.time-released)*3.5f):0;
+            float rattle=Mathf.Clamp01(1-(Time.time-knock)*2.3f)*Mathf.Sin((Time.time-knock)*55);
+            int location=pickup?GiftCount-1:Stage;
+            float angle=location<=FountainStage||location==PhoneStage?90:location==BenchStage?145:-45;
+            float bob=Mathf.Sin(Time.unscaledTime*3);
+            present.position=GiftSpot(location)+V.up*(.14f+open*.14f+.044f*bob+p*.88f);
+            present.rotation=Quaternion.Euler(0,angle+8*bob+7*rattle+p*128,4*rattle);
+            present.localScale=V.one*(1+.18f*Mathf.Sin(p*Mathf.PI)-Mathf.SmoothStep(0,1,p*p));
+            lid.localPosition=V.up*(.73f+.055f*open+.98f*p);
+            lid.localRotation=Quaternion.Euler(-52*p,0,7*open);
+            shackle.localPosition=V.up*(open*.21f);
+            padlock.localScale=V.one*(1-open*open);
+        }
+
+        // Pause physics, heat and elapsed time for both players. Only the dolly,
+        // ribbons and UI use the unscaled clock; no inputs survive the transition.
+        void BeginShot(V at)
+        {
+            Debug.Log($"City complete {Stage+1} {CityTitle} {Kg(0):F1}/{Kg(1):F1} kg at {CityElapsed:F1}s frame {Time.frameCount}");
+            finalShot=Stage==CityStageCount-1;
+            Cutscene=true;
+            ShotTime=0;
+            normalRate=Time.timeScale;
+            Time.timeScale=0;
+            link?.SetCutscene(true);
+            music.PlayOneShot(ring,.85f);
+            burst.position=at;
+            for(int i=0;i<2;i++)
+            {
+                eyes[i]=cams[i].transform.position;
+                views[i]=cams[i].transform.rotation;
+                controls[i].next=default;
+                noteEnd[i]=0;
+            }
+            GiftReady=wasNear=false;
+            knock=-10;
+            if(finalShot)return;
+            Stage++;
+            if(Stage==HotBridge)HeatSeconds=0;
+            SaveCheckpoint();
+        }
+        void TickShot()
+        {
+            float before=ShotTime;
+            ShotTime+=Time.captureFramerate>0?1f/Time.captureFramerate:Time.unscaledDeltaTime;
+            if(before<.5f&&ShotTime>=.5f)
+            {
+                music.PlayOneShot(tap,.65f);
+                SetFixtures(true);
+                if(finalShot)balanceStand.gameObject.SetActive(false);
+            }
+            if(tour&&ScreenshotFolder.EndsWith("TwoSantasTour")&&before<1.7f&&ShotTime>=1.7f)
+                StartCoroutine(Snap("reveal"+GiftCount));
+            if(ShotTime<2.9999f)return;
+            Time.timeScale=normalRate;
+            Cutscene=false;
+            link?.SetCutscene(false);
+            for(int i=0;i<2;i++)
+            {
+                cams[i].fieldOfView=66;
+                if(Stage==HotBridge){yaw[i]=-45;pitch[i]=-6;}
+            }
+            SyncCityGuestView();
+            if(finalShot)
+            {
+                won=true;
+                FilmGift();
+                present.gameObject.SetActive(false);
+                burst.gameObject.SetActive(false);
+            }
+        }
+        void OnDisable()
+        {
+            if(Cutscene)Time.timeScale=normalRate;
+        }
+
+        void FilmGift()
+        {
+            if(ShotTime<.5f&&!won)
+            {
+                for(int i=0;i<2;i++)
+                {
+                    cams[i].transform.SetPositionAndRotation(eyes[i],views[i]);
+                    cams[i].fieldOfView=66-7*Mathf.SmoothStep(0,1,ShotTime*2);
+                }
+                return;
+            }
+            // Compose each cut in its own local space so the camera never
+            // interpolates through the blocks between the park and the seafront.
+            float t=Mathf.SmoothStep(0,1,(ShotTime-.5f)/2.5f);
+            V goal=GiftSpot(Stage);
+            V eye,look;
+            float lens=50;
+            if(finalShot)
+            {
+                look=Summit+V.up*1.17f;
+                eye=look+Forward*(4.5f+t*2.8f)+V.up*(1.1f+t*1.8f)+Across*(2.6f-3*t);
+            }
+            else switch(Stage)
+            {
+                case 1:
+                    eye=Switch+new V(-4.7f+t*1.62f,1.76f+.35f*t,1.14f-1.38f*t);
+                    look=Switch+new V(.93f,1.18f+.21f*t,-.21f-.49f*t);
+                    break;
+                case GateStage:
+                    eye=Gate+new V(-4.04f+.88f*t,1.03f+.35f*t,1.14f-1.18f*t);
+                    look=Gate+V.up*.96f;
+                    break;
+                case FountainStage:
+                    eye=goal+new V(-5.75f+t,1.25f-t,3.1f-2.2f*t);
+                    look=goal+new V(-.04f,-.18f,.05f);
+                    break;
+                case BenchStage:
+                    eye=new V(20.52f+.48f*t,5.37f-.82f*t,16.3f+1.4f*t);
+                    lens=63;
+                    look=new V(25.9f,1.31f,17.1f);
+                    break;
+                case PhoneStage:
+                    eye=new V(-2.18f+.65f*t,4.22f-.6f*t,64.65f-.68f*t);
+                    look=new V(5.09f,2.23f+.32f*t,64.04f);
+                    lens=65;
+                    break;
+                case Inspection:
+                    eye=WeighIn-Forward*(6.4f-1.41f*t)+Across*(1.6f-2.6f*t)+V.up*(3.24f-1.23f*t);
+                    look=WeighIn+Forward*1.4f+V.up*1.46f;
+                    break;
+                case HotBridge:
+                    eye=goal-Forward*(18-5*t)+Across*(4-3*t)+V.up*(3.9f-1.7f*t);
+                    look=goal+V.up*3.25f;
+                    break;
+                case Descent:
+                    eye=Wall-Forward*(13.4f-6*t)+Across*(1.85f-1.56f*t)+V.up*(7.75f-4*t);
+                    look=Wall+V.up*1.04f;
+                    break;
+                default:
+                    eye=Summit-Forward*(6.72f-1.2f*t)+Across*(2.63f-3*t)+V.up*(3.3f-1.1f*t);
+                    look=Summit+V.up*1.24f;
+                    break;
+            }
+            foreach(var camera in cams)
+            {
+                camera.cullingMask=finalShot?~0:~((1<<8)|(1<<9));
+                camera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(look-eye));
+                camera.fieldOfView=lens-3*t;
+            }
+        }
+    }
+}

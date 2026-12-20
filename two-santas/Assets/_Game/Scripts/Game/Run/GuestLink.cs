@@ -23,6 +23,7 @@ namespace TwoSantas.Game
         string state="",client;
         long seen=-10000,blocked;
         int failures,keys;
+        bool cutscene;
         float yaw,pitch;
         public readonly string Address,Code;
         public bool Active { get { lock(gate)return timer.ElapsedMilliseconds-seen<2400; } }
@@ -51,12 +52,22 @@ namespace TwoSantas.Game
         {
             lock(gate){image=jpeg;state=hud;}
         }
+        // Keep streaming, but never queue a tap or adopt a camera angle from a cinematic.
+        public void SetCutscene(bool active)
+        {
+            lock(gate)
+            {
+                if(cutscene==active)return;
+                cutscene=active;
+                keys=0;
+            }
+        }
         public InputFrame Read(out float heading,out float tilt)
         {
             lock(gate)
             {
                 heading=yaw;tilt=pitch;
-                int mask=timer.ElapsedMilliseconds-seen<360?keys:0;
+                int mask=!cutscene&&timer.ElapsedMilliseconds-seen<360?keys:0;
                 keys&=15;
                 return new InputFrame {Move=new Vector2(((mask>>1)&1)-(mask&1),((mask>>3)&1)-((mask>>2)&1)).normalized,
                     Jump=(mask&16)!=0,Punch=(mask&32)!=0,Grab=(mask&64)!=0,Share=(mask&128)!=0};
@@ -133,8 +144,11 @@ namespace TwoSantas.Game
                 {
                     if(client!=id)keys=0;
                     client=id;seen=now;
-                    keys=(keys&240)|mask;
-                    yaw=angle%360;pitch=Math.Min(84,Math.Max(-84,tilt));
+                    if(!cutscene)
+                    {
+                        keys=(keys&240)|mask;
+                        yaw=angle%360;pitch=Math.Min(84,Math.Max(-84,tilt));
+                    }
                     status=image==null?"204 Empty":"200 OK";
                     data=image??data;hud=state;
                 }
@@ -173,6 +187,7 @@ namespace TwoSantas.Game
                 }
                 if(IslandCity)SyncCityGuestView();
                 link=new GuestLink(loopback,Resources.Load<TextAsset>("Guest").text.Replace("빙하 협곡",locations[1]));
+                if(IslandCity)link.SetCutscene(Cutscene);
                 StartCoroutine(StreamFrames(link));
             }
             catch(Exception e){error="Wi-Fi와 8787 포트를 확인하세요"; Debug.LogWarning(e.Message);}
@@ -196,7 +211,12 @@ namespace TwoSantas.Game
                 // X-Game always uses decimal points, regardless of the host OS locale.
                 int a=IslandCity?CityProfile(0):map.need[0],b=IslandCity?CityProfile(1):map.need[1];
                 string hud=FormattableString.Invariant($"{Stage+1},{ClockText},{ShownKg(0):0.0},{ShownKg(1):0.0},{a},{b},{status}");
-                if(IslandCity)PlaceCityMarkers(cams[1],1,1280,720);
+                bool shot=IslandCity&&Cutscene;
+                if(shot)
+                {
+                    for(int i=0;i<markers.Length;i++)markers[i].arrow=2;
+                }
+                else if(IslandCity)PlaceCityMarkers(cams[1],1,1280,720);
                 else PlaceMarkers(cams[1],1,1280,720,.75f);
                 foreach(var marker in markers)
                     hud+=$",{(int)marker.x},{(int)marker.y},{marker.arrow}";
@@ -205,11 +225,13 @@ namespace TwoSantas.Game
                 if(IslandCity)
                 {
                     // Preserve the first 25 fields for the winter client. Encode Korean text as comma-safe ASCII.
-                    hud+=$",{CityStageCount},{Field(CityTitle)},{Field(CityHint(1))},{Field(CityLabel(1))},{Field(CityToast(1))}";
-                    hud+=$",{cityViewSerial},{cityGuestYaw},{cityGuestPitch},{Mathf.RoundToInt(CityBearing(1))}";
+                    hud+=$",{CityStageCount},{Field(CityTitle)}";
+                    hud+=shot?",,,":$",{Field(CityHint(1))},{Field(CityLabel(1))},{Field(CityToast(1))}";
+                    hud+=$",{cityViewSerial},{cityGuestYaw},{cityGuestPitch},{(shot?0:Mathf.RoundToInt(CityBearing(1)))}";
                     hud+=FormattableString.Invariant($",{CityDelta(0):0.0}");
                     hud+=$",{CookieCount},{CookieTotal},{CookieLoad},{(CargoLoaded?1:0)},{(HeatActive?1:0)}";
                     hud+=FormattableString.Invariant($",{HeatSeconds:0.000},{(InShade(1)?1:0)},{CityElapsed:0.0}");
+                    hud+=FormattableString.Invariant($",{GiftCount},{(shot?1:0)},{ShotTime:0.000},{(shot?Field(PreviewTitle):"")},{(GiftReady?1:0)}");
                 }
                 session.Publish(buffer.EncodeToJPG(74),hud);
             }

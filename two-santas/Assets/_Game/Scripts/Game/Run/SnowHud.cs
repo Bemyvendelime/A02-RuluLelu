@@ -140,7 +140,8 @@ namespace TwoSantas.Game
             if(IslandCity)
             {
                 CityHud(w,h,invite);
-                LinkHud(w,invite);
+                if(!Cutscene)LinkHud(w,invite);
+                FinishCityHud(w,h);
                 GUI.matrix=Matrix4x4.identity;
                 return;
             }

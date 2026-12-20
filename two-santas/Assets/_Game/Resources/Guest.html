@@ -27,7 +27,11 @@ i:last-of-type{background:#cd3855;color:white}
 small{display:block;font-size:1.25cqw}
 [hidden]{display:none!important}
 .city i{white-space:nowrap;font-style:normal}
-.city i:first-of-type{width:16.56cqw;background:#ffd253;color:#162140}
+.city i:first-of-type{width:16.56cqw;background:#162140f2;color:#ffd253;display:flex;align-items:center;gap:.28cqw;padding:0 .6cqw}
+.city i:first-of-type span{flex:1}
+.city.ready i:first-of-type{background:#ffd253;color:#162140}
+i svg{display:none}
+.city.ready i svg{display:block;width:1.84cqw;height:1.84cqw}
 .city .card em{color:var(--team)}
 .city .card{bottom:4.4%}
 .city .card span{display:none}
@@ -37,44 +41,77 @@ small{display:block;font-size:1.25cqw}
 #notice{position:absolute;bottom:15%;left:29%;width:42%;padding:.52cqw .8cqw;border-radius:1.4cqw;color:#5cf1c4;font-size:1.19cqw}
 .city footer{font-size:1.32cqw}
 #bag,#heat{position:absolute;left:50%;transform:translateX(-50%);border-radius:1.45cqw;font-size:1.33cqw;display:flex;align-items:center;justify-content:space-evenly}
-#bag{top:3.05%;width:23.6cqw;height:4.38cqw;background:#162140f2}
-#bag:before{content:"";width:2.42cqw;height:2.42cqw;border-radius:50%;background:radial-gradient(circle at 33% 30%,#683527 9%,transparent 11%),radial-gradient(circle at 68% 54%,#683527 12%,transparent 14%),radial-gradient(circle at 32% 71%,#683527 8%,transparent 10%),#ffc665;box-shadow:0 .24cqw #c16b2c}
-#bag strong{font-size:1.72cqw}
-#bag b{background:#ffd253;color:#162140;padding:.48cqw 0;width:6.33cqw;border-radius:1.3cqw}
-#bag.loaded span{color:#5cf1c4}
-#bag.loaded b{background:#5cf1c4}
+#bag{top:3.05%;width:28.28cqw;height:4.38cqw;background:#162140f2}
+#bag svg,#shot svg{width:2.62cqw;height:2.62cqw}
+#bag strong{font-size:1.72cqw;color:#ffd253}
+#bag b{font-size:1.56cqw;color:#fffae6}
+#bag .cookie{display:flex;align-items:center;gap:.85cqw;border-left:.16cqw solid #4b5976;padding-left:1.4cqw}
+#bag .cookie:before{content:"";width:1.9cqw;height:1.9cqw;border-radius:50%;background:radial-gradient(circle at 33% 30%,#683527 9%,transparent 11%),radial-gradient(circle at 68% 54%,#683527 12%,transparent 14%),radial-gradient(circle at 32% 71%,#683527 8%,transparent 10%),#ffc665;box-shadow:0 .24cqw #c16b2c}
 #heat{top:12.36%;width:28.28cqw;height:3.125cqw;background:#ab2b14fa;flex-direction:column}
 #heat.warning{width:33.125cqw;height:5.94cqw;font-size:1.25cqw}
 #heat strong{font-size:1.88cqw;color:#ffd253}
 #heat.safe{background:#007e67}
+.cinema header,.cinema footer,.cinema small{visibility:hidden}
+.cinema figure>*:not(img):not(#shot):not(#veil),.cinema figure:after{display:none!important}
+.cinema figure,.cinema img{cursor:default}
+.cinema figure:after{content:none}
+#veil{position:absolute;inset:0;z-index:1;background:black;border-radius:16px;opacity:0}
+#shot{position:absolute;inset:0;overflow:hidden;border-radius:16px}
+#shot:before,#shot div{content:"";position:absolute;background:black;left:0;width:100%;height:4.0625cqw}
+#shot:before{top:0}
+#shot div{bottom:0;display:flex;align-items:center;justify-content:center}
+#shot strong{display:flex;align-items:center;gap:1.02cqw;position:absolute;left:2.44cqw;color:#ffd253;font-size:1.41cqw}
+#shot svg{transform:scale(calc(1 + .1 * var(--pulse)))}
+#shot strong:before,#shot strong:after{content:"✦";position:absolute;font-size:1.04cqw}
+#shot strong:before{left:-.96cqw;top:1.14cqw;opacity:calc(.4 + .6 * var(--pulse))}
+#shot strong:after{left:2.63cqw;top:-.23cqw;opacity:calc(1 - .6 * var(--pulse))}
+#shot span{display:flex;align-items:center;justify-content:center;gap:1.8cqw;font-size:1.56cqw;opacity:var(--reveal)}
+#shot span:before,#shot span:after{content:"";width:3.1cqw;height:.15cqw;background:#ffd253}
 </style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="present" viewBox="0 0 32 32">
+ <path d="M16 8C-3 -6 8 16 16 8C24 16 35 -6 16 8Z" fill="#cf2b44" stroke="#ffd253" stroke-width="3"/>
+ <rect x="2" y="11" width="28" height="20" rx="3" fill="#cf2b44"/>
+ <rect y="8" width="32" height="7" rx="2" fill="#fb4853"/>
+ <rect x="13" y="6" width="6" height="25" rx="1" fill="#ffd253"/>
+ <rect x="13" y="8" width="6" height="7" fill="#fff9e1"/>
+</symbol></svg>
 <main><form><b>2P &nbsp; / &nbsp; GREEN</b><h1>두 산타의 집 탈출</h1><p>호스트 화면의 PIN을 입력하세요</p><input required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" autofocus placeholder="000000"><button>게임 참가</button><p id="err"></p></form>
 <section hidden>
 <header></header>
 <figure>
- <img draggable="false" alt="게임 화면"><i></i><i></i><i></i>
- <div id="bag" hidden><span></span><strong></strong><b></b></div>
+ <img draggable="false" alt="게임 화면"><i><svg><use href="#present"/></svg><span></span></i><i></i><i></i>
+ <div id="bag" hidden><svg><use href="#present"/></svg>선물<strong></strong><span class="cookie">쿠키</span><b></b></div>
+ <div id="shot" hidden><div><strong><svg><use href="#present"/></svg><label></label></strong><span></span></div></div>
  <div id="heat" hidden><strong></strong><span></span></div>
  <div class="card" id="me"><div><b>2P 나</b><strong></strong><em></em></div><span><u></u></span><aside class="bonus" hidden></aside></div>
  <div class="card" id="friend"><div><b>1P 친구</b><strong></strong><em></em></div><span><u></u></span><aside class="bonus" hidden></aside></div>
  <div id="goal"></div><div id="notice" hidden></div>
+ <div id="veil"></div>
 </figure>
 <footer>WASD 이동　Space 점프　F 펀치　B 나누기　G 구조　클릭 후 마우스 시점　C 시점 초기화</footer>
 <small>펀치로 15 kg 가져오기　·　친구에게 10 kg 나누기　·　음식 +20 kg　·　0 kg 사망</small>
 </section></main>
 <script>
 const $=s=>document.querySelector(s), id=Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-')
-let key=0,act=0,x=-145,y=5,pin,prev,city=false,help=false,lastView,bearing=0
+let key=0,act=0,x=-145,y=5,pin,prev,city=false,help=false,lastView,bearing=0,cinema=false,fadeInUntil=0
 const map={KeyA:1,KeyD:2,KeyS:4,KeyW:8,Space:16,KeyF:32,KeyG:64,KeyB:128}
-onkeydown=e=>{if(!pin)return;if(e.code==='KeyC'){x=bearing;y=0}if(city&&e.code==='KeyH'&&!e.repeat)help=!help;let b=map[e.code];if(!b)return;e.preventDefault();if(b<16)key|=b;else if(!e.repeat)act|=b}
+onkeydown=e=>{
+ if(!pin||cinema||e.repeat)return
+ if(e.code==='KeyC'){x=bearing;y=0}
+ if(city&&e.code==='KeyH')help=!help
+ let b=map[e.code]
+ if(!b)return
+ e.preventDefault()
+ if(b<16)key|=b;else act|=b
+}
 onkeyup=e=>key&=~map[e.code];onblur=()=>key=act=0
-$("img").onmousedown=e=>{if(document.pointerLockElement)act|=e.button===2?64:32;else $("img").requestPointerLock?.()};oncontextmenu=e=>e.preventDefault()
-onmousemove=e=>{if(document.pointerLockElement||e.buttons&1){x+=e.movementX*.14;y=Math.max(-84,Math.min(84,y+e.movementY*.13))}}
+$("img").onmousedown=e=>{if(cinema)return;if(document.pointerLockElement)act|=e.button===2?64:32;else $("img").requestPointerLock?.()};oncontextmenu=e=>e.preventDefault()
+onmousemove=e=>{if(!cinema&&(document.pointerLockElement||e.buttons&1)){x+=e.movementX*.14;y=Math.max(-84,Math.min(84,y+e.movementY*.13))}}
 function weightCard(selector,kg,running,moving,gain,speed,profile,delta){
  const card=$(selector),bonus=card.querySelector('.bonus')
  card.classList.toggle('low',!city&&kg<=20)
  card.querySelector('strong').textContent=kg+' kg'
- const state=profile<0?'배 준비':speed>.25?speed+' m/s':profile>=5?'구르기':profile===4?'무거움':profile===2?'가벼움':'보통'
+ const state=profile<0?'누움':speed>.25?speed+' m/s':profile>=5?'구르기':profile===4?'무거움':profile===2?'가벼움':'보통'
  card.querySelector('em').textContent=city?state:!running?'대기':moving?'-1.4/s':'-0.25/s'
  card.querySelector('u').style.width=(100*kg/160)+'%'
  const event=city?(delta?(delta>0?'+':'')+delta+' kg':''):
@@ -85,12 +122,10 @@ function weightCard(selector,kg,running,moving,gain,speed,profile,delta){
  bonus.textContent=event
 }
 function routeStatus(fields,playing){
- const [cookies,total,load,loaded,active,seconds,safe]=fields.slice(35).map(Number)
+ const [cookies,total,,,active,seconds,safe]=fields.slice(35,42).map(Number)
  $('#bag').hidden=false
- $('#bag').classList.toggle('loaded',!!loaded)
- $('#bag span').textContent=loaded?'적재 완료':'공동 쿠키'
- $('#bag strong').textContent=cookies+'/'+total
- $('#bag b').textContent=(loaded?'+':'')+load+' kg'
+ $('#bag strong').textContent=fields[43]+'/'+fields[25]
+ $('#bag b').textContent=cookies+'/'+total
  const heat=$('#heat')
  heat.hidden=!playing||!active
  if(heat.hidden)return
@@ -99,23 +134,44 @@ function routeStatus(fields,playing){
  heat.classList.toggle('safe',!!safe)
  $('#heat strong').hidden=!warning
  $('#heat strong').textContent='폭염경보　 '+Math.ceil(3-seconds)+'초 후 시작'
- $('#heat span').textContent=safe?'그늘 도착　·　줄어든 체중 회복 완료':warning?
-  '두 산타 모두 다리 정상까지 초당 0.5 kg씩 줄어요':'폭염경보　·　다리 정상까지 초당 -0.5 kg'
+ $('#heat span').textContent=safe?'그늘 도착　·　체중 회복 완료':warning?
+  '두 산타의 체중이 초당 0.5 kg씩 줄어요':'폭염경보　·　초당 -0.5 kg'
 }
 const decode=v=>new TextDecoder().decode(Uint8Array.from(atob(v),c=>c.charCodeAt(0)))
+function showShot(fields){
+ const [gifts,active,elapsed,preview,ready]=fields.slice(43)
+ const shot=$('#shot')
+ if(cinema&&active!=='1')fadeInUntil=performance.now()+120
+ cinema=active==='1'
+ const raw=cinema?Math.max((.12-Math.abs(elapsed-.5))/.1,(elapsed-2.86)/.14):(fadeInUntil-performance.now())/120
+ const fade=Math.min(1,Math.max(0,raw))
+ $('#veil').style.opacity=fade*fade*(3-2*fade)
+ $('section').classList.toggle('cinema',cinema)
+ $('section').classList.toggle('ready',ready==='1')
+ shot.hidden=!cinema
+ if(!cinema)return
+ key=act=0
+ shot.style.setProperty('--pulse',.5+.5*Math.sin(elapsed*6.4))
+ shot.style.setProperty('--reveal',Math.max(0,Math.min(1,(elapsed-.5)/.32)))
+ $('#shot label').textContent='선물　'+gifts+'/'+fields[25]
+ $('#shot span').textContent=decode(preview)
+}
 function hud(fields){
  const [level,time,a,b,m,n,t,...coords]=fields
  const [dead,respawn,started,redMove,greenMove,redGain,greenGain,redSpeed,greenSpeed]=coords.slice(9,18).map(Number)
  const [count,title,hint,label,notice,view,yaw,pitch,target,redDelta]=fields.slice(25)
  city=Boolean(count)
  $('section').classList.toggle('city',city)
+ showShot(fields)
+ if(cinema)return
  document.querySelectorAll('i').forEach((el,i)=>{
    const [left,top,arrow]=coords.slice(i*3,i*3+3).map(Number)
    el.hidden=arrow===2||t!=='0'
    if(el.hidden)return
    el.style.left=left/12.8+'%';el.style.top=top/7.2+'%'
    const text=i===2?'1P   '+a+' kg':city?decode(label):i===0?m+' kg 이상':n+' kg 이하'
-   el.textContent=arrow===-1?'<  '+text:arrow===1?text+'  >':text
+   const labelEl=i===0?el.querySelector('span'):el
+   labelEl.textContent=arrow===-1?'<  '+text:arrow===1?text+'  >':text
  })
  const running=started&&t==='0'
  weightCard('#me',b,running,greenMove,greenGain,greenSpeed,+n,-redDelta)
@@ -124,19 +180,23 @@ function hud(fields){
    routeStatus(fields,t==='0')
    bearing=+target
    if(lastView!==view){lastView=view;x=+yaw;y=+pitch}
-   $('header').textContent=level.padStart(2,'0')+' / '+count.padStart(2,'0')+'　 '+decode(title)+'　 기록 '+time+'　 2P 연결됨'
-   $('#goal').textContent=[decode(hint),'구간 완료','두 산타 탈출 성공!','다시 도전해요',(dead+1)+'P 산타가 0 kg이 됐어요'][t]
-   const details=document.createElement('span')
-   details.textContent=t==='2'?'두 산타의 기록　'+fields[42]+'초':+t>=2?'호스트가 R을 누르면 다시 도전해요':
-     fields[38]==='1'?'B 던지기　 F 펀치　 C 목표 보기':'쿠키 한 개 5 kg　 ·　 둘이 함께 '+fields[36]+'개 모으기'
-   $('#goal').append(details)
+   $('header').textContent=decode(title)+'　 '+time+'　 2P 연결됨'
+   const goal=$('#goal')
+   goal.textContent=[decode(hint),'','두 산타 탈출 성공!','다시 도전해요',(dead+1)+'P 산타가 0 kg이 됐어요'][t]
+   goal.hidden=!goal.textContent.trim()
+   if(+t>=2){
+     const details=document.createElement('span')
+     details.textContent=t==='2'?'두 산타의 기록　'+fields[42]+'초':'호스트가 R을 누르면 다시 도전해요'
+     goal.append(details)
+   }
    $('#notice').hidden=t!=='0'||!notice
    $('#notice').textContent=decode(notice)
-   $('footer').textContent='WASD 이동　Space 점프　클릭 시점　B 던지기　F 펀치　G 배 내밀기 / 당기기　H '+(help?'닫기':'조작법')
+   $('footer').textContent='WASD 이동　Space 점프　클릭 시점　B 던지기　F 펀치　G 눕기　H '+(help?'닫기':'조작법')
    $('small').hidden=!help
-   $('small').textContent='B 최대 20 kg 던지기　F 15 kg 뺏기　G 다시 눌러 일어서기　C 목표 보기　호스트 R 구간 재시도'
+   $('small').textContent='G 눕기 / 일어서기 / 당기기　 C 방향 보기　 Esc 커서　 호스트 R 구간 재시도'
    return
  }
+ $('#goal').hidden=false
  $('#bag').hidden=$('#heat').hidden=true
  const stage=['별빛 승강기','빙하 협곡','굴뚝 위의 별'][level-1]
  const minimum=['왼쪽 발판','다리 입구','바닥'][level-1]+' '+m+' kg 이상'
@@ -146,8 +206,8 @@ function hud(fields){
 }
 async function play(){
  try{
-  const b=act; act=0
-  const r=await fetch('/play',{method:'POST',headers:{'X-Santa':[pin,id,key|b,Math.round(x),Math.round(y)].join(',')},signal:AbortSignal.timeout(3500)})
+  const buttons=cinema?0:key|act; act=0
+  const r=await fetch('/play',{method:'POST',headers:{'X-Santa':[pin,id,buttons,Math.round(x),Math.round(y)].join(',')},signal:AbortSignal.timeout(3500)})
   if(!r.ok)throw Error(({403:'PIN을 확인하세요',409:'2P가 이미 접속 중입니다',429:'5초 후 다시 시도하세요'})[r.status]||'호스트를 확인하세요')
   if(r.status===200){
    hud(r.headers.get('X-Game').split(','))

@@ -19,9 +19,9 @@ namespace TwoSantas.Game
             }
         }
         int CookieLoad=>CookieCount*CookieKg;
-        bool CargoLoaded=>Stage>=HotBridge;
+        bool CargoLoaded=>Stage>Inspection||Stage==Inspection&&GiftReady;
         float CityElapsed=>clock;
-        bool HeatActive=>Stage==HotBridge;
+        bool HeatActive=>Stage==HotBridge&&!GiftReady&&!Cutscene;
         float HeatSeconds {get;set;}
         bool InShade(int i)=>onBridge[i];
 
@@ -39,8 +39,7 @@ namespace TwoSantas.Game
                     map.TakeFood(k);
                     map.SaveFood();
                     music.PlayOneShot(tap,.85f);
-                    Announce(CookieCount==CookieTotal?"쿠키 6개 완성   ·   검문소에서 30 kg을 실을 수 있어요":
-                        $"{i+1}P   {CookieNames[k]} 쿠키 발견   ·   팀 화물 +{CookieKg} kg");
+                    Announce(CookieCount==CookieTotal?"쿠키를 모두 찾았다!":$"{CookieNames[k]} 쿠키  ·  {CookieCount}/{CookieTotal}");
                     break;
                 }
             }
@@ -52,7 +51,7 @@ namespace TwoSantas.Game
         readonly float[] padDepth=new float[2];
         readonly int[] occupant={-1,-1};
         float weighTime;
-        bool AtWeighIn=>Stage==Inspection&&occupant[0]>=0&&occupant[1]>=0;
+        bool AtWeighIn=>Stage==Inspection&&!CargoLoaded&&occupant[0]>=0&&occupant[1]>=0;
         int AssignedLane(int i)
         {
             if(occupant[0]==i||occupant[1]==1-i)return 0;
@@ -62,6 +61,11 @@ namespace TwoSantas.Game
         float Excess(int i)=>Kg(i)-(AssignedLane(i)==0?LightLoad:CargoTarget-CookieKg*CookieTotal);
         float CityTransferLimit(int sender)
         {
+            if(AtBalance)
+            {
+                float half=(Kg(sender)-Kg(1-sender))*.5f;
+                if(half>0)return Mathf.Min(half,MassPool.ThrowKg);
+            }
             if(!AtWeighIn)return MassPool.ThrowKg;
             float extra=Excess(sender);
             return extra>0?Mathf.Min(extra,MassPool.ThrowKg):MassPool.ThrowKg;
@@ -81,25 +85,20 @@ namespace TwoSantas.Game
             dial.deck=root.gameObject.AddComponent<BoxCollider>();
             dial.deck.size=new V(1.85f,.082f,1.85f);
 
-            // Painted digits on the front of the deck face drivers coming up the road.
-            string label=target.ToString();
-            for(int d=0;d<label.Length;d++)
+            // A split mint feather and a gold bag distinguish the pans from ground level.
+            var plate=dial.plate;
+            if(target==LightLoad)
             {
-                int value=label[d]-'0';
-                float x=(d-(label.Length-1)*.5f)*.156f;
-                void Mark(float dx,float z,float w,float h)=>
-                    Bar(dial.plate,Enamel,new V(x+dx,.77f,z-.286f),new V(w,.12f,h));
-                if(value==1){Mark(0,0,.025f,.205f);continue;}
-                Mark(0,.09f,.12f,.022f);
-                Mark(0,-.09f,.12f,.022f);
-                if(value!=0)Mark(0,0,.12f,.022f);
-                if(value==5)
-                {
-                    Mark(-.048f,.045f,.024f,.09f);
-                    Mark(.048f,-.045f,.024f,.09f);
-                }
-                else
-                    for(int s=-1;s<=1;s+=2)Mark(.048f*s,0,.024f,.18f);
+                Bar(plate,Enamel,new V(0,.77f,-.29f),new V(.028f,.12f,.21f)).Rotate(0,34,0);
+                for(int i=-1;i<=1;i++)
+                    Bar(plate,Enamel,new V(i*.035f,.77f,-.29f+i*.046f),new V(.134f,.12f,.029f)).Rotate(0,18,0);
+            }
+            else
+            {
+                Bar(plate,Enamel,new V(0,.77f,-.306f),new V(.192f,.12f,.126f));
+                Bar(plate,Enamel,new V(0,.77f,-.216f),new V(.103f,.12f,.027f));
+                for(int i=-1;i<=1;i+=2)
+                    Bar(plate,Enamel,new V(i*.057f,.77f,-.237f),new V(.027f,.12f,.067f));
             }
         }
         void SetPadDepth(int lane,float depth)
@@ -123,7 +122,7 @@ namespace TwoSantas.Game
         }
         void WeighTeam()
         {
-            if(Stage!=Inspection)return;
+            if(Stage!=Inspection||CargoLoaded)return;
             bool ready=CookieCount==CookieTotal&&!ThrowPending;
             for(int lane=0;lane<2;lane++)
             {
@@ -153,10 +152,10 @@ namespace TwoSantas.Game
             }
             weighTime=ready?weighTime+Time.fixedDeltaTime:0;
             if(weighTime<.38f)return;
-            // Atomically convert the shared cargo into rolling mass, then save the checkpoint.
+            // Atomically convert the shared cargo into rolling mass, then release the gift.
             if(pool.Eat((SantaId)occupant[1],CookieLoad)!=CookieLoad)return;
             PlayPress(boltSound,.82f);
-            AdvanceCity();
+            SolveGift();
         }
 
         void StepHeat()
@@ -180,7 +179,7 @@ namespace TwoSantas.Game
             }
             if(!onBridge[0]||!onBridge[1])return;
             Announce("둘 다 그늘 도착   ·   폭염으로 줄어든 체중 회복");
-            AdvanceCity();
+            SolveGift();
         }
     }
 }

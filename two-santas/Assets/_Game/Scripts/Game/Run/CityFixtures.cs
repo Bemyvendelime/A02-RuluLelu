@@ -27,31 +27,6 @@ namespace TwoSantas.Game
         Transform Bar(Transform root,Color c,V at,V size)
             =>map.Art.Part(root,"Trim",map.Art.Cube,c,at,size);
 
-        sealed class Dial
-        {
-            public Transform needle,plate;
-            public BoxCollider deck;
-            public readonly Transform[] segments=new Transform[21];
-            public int number=-1;
-            public float shown;
-            static readonly int[] codes={63,6,91,79,102,109,125,7,127,111};
-            public void Set(float mass,bool latch,bool pressure)
-            {
-                shown=Mathf.MoveTowards(shown,mass,Time.fixedDeltaTime*320);
-                float shake=pressure&&!latch&&mass>100?2.5f*Mathf.Sin(49*Time.time):0;
-                needle.localRotation=Quaternion.AngleAxis(80-shown+shake,V.forward);
-                if(!pressure&&!deck)plate.localPosition=V.up*.065f;
-                int kg=Mathf.FloorToInt(mass+.0001f);
-                if(number==kg)return;
-                number=kg;
-                for(int d=0;d<3;d++)
-                {
-                    int value=kg/(d==0?100:d==1?10:1);
-                    int mask=value==0&&d<2?0:codes[value%10];
-                    for(int k=0;k<7;k++)segments[d*7+k].gameObject.SetActive((mask&(1<<k))!=0);
-                }
-            }
-        }
         Dial MakeScale(V at,int side,Color tint,bool pressure=false,int target=0)
         {
             var dial=new Dial();
@@ -66,45 +41,13 @@ namespace TwoSantas.Game
                 var plate=dial.plate;
                 Bar(plate,Enamel,V.up*.48f,new V(.91f,.18f,.91f));
                 Bar(plate,Iron,V.up*.6f,new V(.85f,.16f,.85f));
-                for(int s=-1;s<=1;s+=2)
-                {
-                    Bar(plate,tint,new V(.135f*s,.72f,-.04f),new V(.14f,.16f,.22f));
-                    Bar(plate,tint,new V(.135f*s,.72f,.13f),new V(.14f,.16f,.08f));
-                }
+                BootPrints(plate,tint,false);
                 // Smooth metal edges. The visible pan moves independently of the shallow approach.
                 var lip=root.gameObject.AddComponent<BoxCollider>();
                 lip.center=V.up*.026f;lip.size=new V(span,.052f,span);
                 if(target>0)BuildWeighPad(root,dial,side,target);
             }
-            var head=new GameObject("kg").transform;
-            head.SetParent(root,false);
-            head.localPosition=new V((pressure?1.62f:1.05f)*side,1.48f,.82f);
-            Bar(head,Iron,V.down*.75f,new V(.09f,1.5f,.09f));
-            Bar(head,Iron,V.zero,new V(1.06f,.88f,.16f));
-            Bar(head,tint,V.up*.39f+V.back*.09f,new V(1.05f,.085f,.04f));
-            Bar(head,Enamel,new V(0,.13f,-.09f),new V(.98f,.33f,.04f));
-            for(int n=0;n<=16;n++)
-            {
-                var q=Quaternion.AngleAxis(80-n*10,V.forward);
-                bool mark=pressure&&n==11||target>0&&n*10==target;
-                var tick=Bar(head,mark?Red:Iron,new V(0,-.012f,-.12f)+q*V.up*.266f,
-                    new V(mark?.043f:.014f,mark?.115f:n%4==0?.068f:.04f,.015f));
-                tick.localRotation=q;
-            }
-            dial.needle=new GameObject("Pointer").transform;
-            dial.needle.SetParent(head,false);dial.needle.localPosition=new V(0,-.01f,-.14f);
-            Bar(dial.needle,Red,V.up*.12f,new V(.026f,.25f,.022f));
-            for(int i=0;i<3;i++)
-            for(int k=0;k<7;k++)
-            {
-                var xy=k switch
-                {
-                    0=>new V(0,2,0),1=>new V(1,1,0),2=>new V(1,-1,0),3=>new V(0,-2,0),
-                    4=>new V(-1,-1,0),5=>new V(-1,1,0),_=>V.zero
-                };
-                var size=xy.x==0?new V(.121f,.028f,.02f):new V(.028f,.118f,.02f);
-                dial.segments[i*7+k]=Bar(head,Enamel,new V((i-1)*.226f,-.226f,-.1f)+xy*.071f,size);
-            }
+            MountDial(root,dial,side,tint,pressure?Threshold:target,pressure);
             return dial;
         }
 
@@ -198,16 +141,18 @@ namespace TwoSantas.Game
         }
         void SetFixtures(bool snap)
         {
-            float gap=Stage<2?0:Stage==2?Gap:3.86f;
+            float gap=GatePassed?3.86f:ParkLatched?Gap:0;
+            UpdateCargoDials(snap);
             opening=snap?gap:Mathf.MoveTowards(opening,gap,Time.fixedDeltaTime*4.6f);
-            float target=Stage<Shore?0:1;
+            bool cleared=Stage>=Shore||(Stage==Descent&&GiftReady);
+            float target=cleared?1:0;
             scatter=snap?target:Mathf.MoveTowards(scatter,target,Time.fixedDeltaTime*2.4f);
             for(int i=0;i<2;i++)
             {
                 int sign=i*2-1;
                 leaves[i].position=Gate+V.forward*(sign*(.96f+opening*.5f));
                 leaves[i].gameObject.SetActive(opening<3.85f);
-                blockers[i].enabled=Stage<Shore;
+                blockers[i].enabled=!cleared;
                 var part=barricades[i];
                 part.position=CityRoute.Wall+Across*(sign*(1.68f+scatter*2.85f))+Forward*scatter*1.8f+
                     V.up*(Mathf.Sin(scatter*Mathf.PI)*1.25f-scatter*.4f);
@@ -215,7 +160,7 @@ namespace TwoSantas.Game
             }
             if(bridgeArm)bridgeArm.SetActive(!CargoLoaded);
             fountainLamp.gameObject.SetActive(Stage<=3);
-            phoneLamp.gameObject.SetActive(Stage<=4);
+            phoneLamp.gameObject.SetActive(Stage<=5);
         }
     }
 }

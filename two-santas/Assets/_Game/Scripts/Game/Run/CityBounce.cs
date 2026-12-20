@@ -26,7 +26,7 @@ namespace TwoSantas.Game
             }
             if (IsBelly(1-i))
             {
-                CityNotice(i, "친구 배 위에서 점프하세요");
+                CityNotice(i, "친구의 배가 출렁인다");
                 return;
             }
             if (!actors[i].PrepareBelly())
@@ -35,7 +35,7 @@ namespace TwoSantas.Game
                 return;
             }
             CityNotice(i, "배 준비 완료   ·   G로 일어나기");
-            CityNotice(1-i, "친구 배 위에서 점프하세요", 2.4f);
+            CityNotice(1-i, "친구의 배가 출렁인다", 2.4f);
             music.PlayOneShot(thump, .4f);
         }
 
@@ -73,7 +73,7 @@ namespace TwoSantas.Game
             support.GetComponent<SantaVisual>().Spring();
             if (!bellySpring) bellySpring = MakeSpringSound();
             music.PlayOneShot(bellySpring, .84f);
-            CityNotice(j, "방향을 잡아 착지하세요", .9f);
+            CityNotice(j, "통!", .9f);
             CityBounced(i, j);
         }
 

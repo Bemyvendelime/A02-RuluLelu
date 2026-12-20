@@ -146,7 +146,9 @@ namespace TwoSantas.Game
 
             float kg = mass.Kg;
             V aim = Quaternion.Euler(Mathf.Clamp(pitch[i], -35, 45), yaw[i], 0) * V.forward;
-            bool atScales = AtWeighIn || CityRoute.Distance(me.Feet, CityRoute.Crossing) < 3f;
+            // Partners at the outside edges of paired decks can stand over four metres apart.
+            if(AtWeighIn || AtBalance)aim = (actors[1-i].Center - me.Center).normalized;
+            bool atScales = AtWeighIn || AtBalance || CityRoute.Distance(me.Feet, CityRoute.Crossing) < 3f;
             var flight = MassFlight.Launch(me.Center, aim, actors[1-i].Center, atScales);
             var parcel = new Parcel { mass = mass, flight = flight };
             var art = map.Art;

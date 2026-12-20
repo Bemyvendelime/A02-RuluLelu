@@ -76,20 +76,7 @@ namespace TwoSantas.Game
                 Metal(plate,Steel,new V(i*.267f,.013f,j*.264f),new V(.054f,.014f,.174f))
                     .Rotate(0,(i+j)%2==0?45:-45,0);
             }
-            // Stencilled load rating faces the approach.
-            for(int n=0;n<3;n++)
-            {
-                float x=(n-1)*.375f;
-                void StrokeMark(float dx,float z,float w,float d)=>
-                    Bar(plate,Enamel,new V(x+dx,.016f,z),new V(w,.012f,d));
-                StrokeMark(.093f,0,.073f,.547f);
-                if(n<2)StrokeMark(.035f,.237f,.146f,.073f);
-                else
-                {
-                    StrokeMark(-.115f,0,.073f,.547f);
-                    StrokeMark(0,.237f,.21f,.073f);StrokeMark(0,-.237f,.21f,.073f);
-                }
-            }
+            BootPrints(plate,Enamel,true);
             steelSpring=WindSpring();
             for(int n=0;n<4;n++)
             {
@@ -148,8 +135,8 @@ namespace TwoSantas.Game
             meters[2].plate.localPosition=V.up*(Raised-Stroke*depression);
             coils.localScale=new V(1,Mathf.Max(.01f,Raised-.14f-Stroke*depression),1);
             for(int i=0;i<2;i++)
-                catches[i].localPosition=new V((i*2-1)*(Stage>=2?1.03f:1.26f),.165f,0);
-            for(int i=0;i<6;i++)lights[i].gameObject.SetActive(i==5?Stage>=2:depression>=(i+1)*.16f);
+                catches[i].localPosition=new V((i*2-1)*(ParkLatched?1.03f:1.26f),.165f,0);
+            for(int i=0;i<6;i++)lights[i].gameObject.SetActive(i==5?ParkLatched:depression>=(i+1)*.16f);
         }
         void PlayPress(AudioClip effect,float volume)
         {
@@ -159,12 +146,12 @@ namespace TwoSantas.Game
         void ResetPress()
         {
             operatorId=-1;loadTime=pressSpeed=cityTransferUntil=0;
-            depression=Stage>=2?1:0;
+            depression=ParkLatched?1:0;
             PlacePress();
         }
         void StepPress()
         {
-            bool locked=Stage>=2;
+            bool locked=ParkLatched;
             float height=Switch.y+Raised-Stroke*depression;
             int previous=operatorId;
             operatorId=-1;
@@ -190,8 +177,7 @@ namespace TwoSantas.Game
                 depression=1;
                 shake=.19f;
                 PlayPress(boltSound,1);
-                Announce("철판 잠금 완료   ·   가벼운 친구가 먼저 통과하세요");
-                AdvanceCity();
+                ParkPressed();
             }
             PlacePress();
             for(int i=0;i<2;i++)if((riding&(1<<i))!=0)

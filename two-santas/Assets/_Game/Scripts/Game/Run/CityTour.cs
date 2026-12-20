@@ -47,22 +47,79 @@ namespace TwoSantas.Game
             yield return new WaitForSeconds(.81f);
             yield return Walk(1,Switch,1.5f);
             yield return new WaitForSeconds(.97f);
-            VerifyCity(Stage==2&&depression==1,"lock in preview");
+            VerifyCity(ParkLatched&&depression==1,"lock in preview");
+            framingCity=false;
+            yield return Walk(1,GiftSpot(1),1.1f);
+            yield return new WaitForSeconds(.21f);
             yaw[0]=145;
             yield return Walk(0,Gate-V.right*1.6f,1.25f);
             yaw[0]=90;
             yield return Walk(0,Gate+V.right*4.7f,1.8f);
             yield return new WaitForSeconds(.6f);
-            VerifyCity(Stage==3,"preview gate");
+            VerifyCity(GatePassed,"preview gate");
             Application.Quit();
         }
         IEnumerator PressView(string name)
         {
             yield return CityView(name,Switch+new V(-3.29f,1.34f,1.73f),Switch+V.up*.62f);
         }
+        // Inspect every composition and test the lock → pickup boundary independently
+        // of the unassisted traversal. Only used by -santaTour -giftShots.
+        IEnumerator PreviewGifts()
+        {
+            started=true;
+            for(int i=0;i<CityStageCount;i++)
+            {
+                int gift=i;
+                var goal=GiftSpot(i);
+                actors[0].Teleport(goal+V.up*.12f);
+                actors[1].Teleport(SpawnAt(1));
+                yield return new WaitForSeconds(.13f);
+                VerifyCity(GiftCount==gift&&!Cutscene,"locked gift");
+                SolveGift();
+                actors[0].Teleport(goal+V.up*.05f);
+                yield return new WaitForSeconds(.23f);
+                VerifyCity(GiftCount==gift+1,"one gift per contact");
+            }
+            VerifyCity(won,"final shot");
+            NewRun();
+            Stage=Shore;
+            pool.Restore(80,150);
+            SaveCheckpoint();
+            ResetRoom();
+            started=true;
+            Debug.Log($"City mats {mats[0]} {mats[1]}");
+            yield return Finale(true);
+            Application.Quit();
+        }
+        IEnumerator Finale(bool check)
+        {
+            yield return Pair(Finish-Across*1.35f,Finish+Across*1.35f,8.8f);
+            yield return Pair(BalancePad(0),BalancePad(1),6.8f);
+            yield return new WaitForSeconds(.45f);
+            VerifyCity(AtBalance&&!GiftReady,"unequal summit");
+            if(check)yield return Snap("balance");
+            for(int n=0;n<2;n++)
+            {
+                demo[1].Share=true;yield return null;demo[1]=default;
+                yield return new WaitForSeconds(.81f);
+                Debug.Log($"City balancing {Kg(0)} {Kg(1)} {beamTilt} {actors[0].Feet} {actors[1].Feet}");
+            }
+            VerifyCity(GiftReady&&Kg(0)==115&&Kg(1)==115,"level beam opens lock");
+            if(check)yield return Snap("level");
+            yield return Walk(1,GiftSpot(Shore),1.7f);
+            yield return new WaitForSeconds(.55f);
+            VerifyCity(won&&GiftCount==10,"escape");
+            if(check)yield return Snap("together");
+        }
         IEnumerator CityTour()
         {
             Time.captureFramerate=30;
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-giftShots")>=0)
+            {
+                yield return PreviewGifts();
+                yield break;
+            }
             yield return CityView("park",new V(42,28,33),new V(12,0,8));
             yield return CityView("crossing",new V(-5,7,12),Gate);
             yield return CityView("bridge",new V(-124,19,151),Wall);
@@ -116,7 +173,10 @@ namespace TwoSantas.Game
             VerifyCity(AtWeighIn&&!CargoLoaded&&CityTransferLimit(0)==5,"unbalanced scales");
             demo[0].Share=true;yield return null;demo[0]=default;
             yield return new WaitForSeconds(1.1f);
-            VerifyCity(Stage==HotBridge&&Kg(0)==80&&Kg(1)==150,"exact five kg transfer and single load");
+            VerifyCity(Stage==Inspection&&CargoLoaded&&Kg(0)==80&&Kg(1)==150,"exact five kg transfer and single load");
+            actors[0].Teleport(GiftSpot(Inspection)+V.up*.05f);
+            yield return new WaitForSeconds(.1f);
+            VerifyCity(Stage==HotBridge&&HeatSeconds<.2f,"no heat during flight");
             yield return new WaitForSeconds(3.6f);
             VerifyCity(CookieCount==6&&Kg(0)<80&&Kg(1)<150,"both draining");
             ResetRoom();
@@ -126,7 +186,7 @@ namespace TwoSantas.Game
             yield return new WaitForSeconds(.5f);
             yield return Snap("shade");
             VerifyCity(InShade(0)&&!InShade(1)&&Kg(0)==80&&Kg(1)<150,"shade applies per Santa");
-            actors[1].Teleport(Crest+V.up*.1f);
+            actors[1].Teleport(GiftSpot(HotBridge)+V.up*.1f);
             yield return new WaitForSeconds(.45f);
             VerifyCity(!HeatActive&&Kg(1)==150&&Stage==Descent&&!heatLight,"post heat");
         }
@@ -148,25 +208,32 @@ namespace TwoSantas.Game
             yield return new WaitForSeconds(.75f);
             demo[0].Share=true; yield return null; demo[0]=default;
             yield return new WaitForSeconds(.63f);
+            VerifyCity(GiftReady&&GiftCount==0,"a catch unlocks without advancing");
             if(check)yield return Snap("transfer");
             focus=1;
+            yield return Walk(1,GiftSpot(0),1.65f);
+            yield return new WaitForSeconds(.24f);
+            VerifyCity(GiftCount==1&&!Cutscene,"first gift");
             yield return Look(93,7,.32f);
             yield return Walk(1,Switch,3.1f);
             yield return new WaitForSeconds(.52f);
             Debug.Log($"City switch {actors[1].Feet} {depression} {Stage}");
-            VerifyCity(Stage==2&&depression==1,"pressure latch");
+            VerifyCity(ParkLatched&&Stage==1&&depression==1,"pressure latch");
+            yield return Walk(1,GiftSpot(1),1.6f);
+            yield return new WaitForSeconds(.26f);
+            VerifyCity(GiftCount==2,"park gift");
             if(check)yield return PressView("locked");
             focus=0;
             yield return Walk(0,Gate+V.right*3,3.8f);
             Debug.Log($"City gate {actors[0].Feet} {opening} {Stage}");
-            VerifyCity(Stage==3,"narrow gate");
+            VerifyCity(Stage==GateStage&&GatePassed,"narrow gate");
             if(check)yield return Snap("gate");
             yield return Look(63,1,.35f);
             var mate=StartCoroutine(Walk(1,new V(15,0,7.03f),2.8f));
             yield return Walk(0,new V(21.45f,0,7.96f),2.5f);
-            yield return Walk(0,Cookies[0],1.1f,true);
+            yield return Walk(0,Rock,1.1f,true);
             yield return new WaitForSeconds(.7f);
-            VerifyCity(CookieCount==1&&Kg(0)==80&&Kg(1)==120,"rock cookie does not heal");
+            VerifyCity(Stage==FountainStage&&CookieCount==1&&Kg(0)==80&&Kg(1)==120,"rock gift and first cookie");
             yield return Walk(0,new V(23.75f,0,8.14f),1.35f);
             yield return mate;
             mate=StartCoroutine(Walk(1,new V(23.5f,0,8.55f),2.4f));
@@ -178,13 +245,22 @@ namespace TwoSantas.Game
             if(check)yield return Snap("jump");
             yield return Walk(0,Fountain-V.right*4.14f,1.2f,true);
             yield return new WaitForSeconds(.4f);
-            VerifyCity(Stage==4,"fountain jump");
+            VerifyCity(Stage==BenchStage&&CookieCount==2,"fountain jump");
             if(check)yield return Snap("rim");
             yield return mate;
             yield return Look(-4,12,.49f);
-            yield return Walk(0,Cookies[2],1.26f,true);
+            yield return Walk(0,BenchRight,1.26f,true);
             yield return new WaitForSeconds(.68f);
-            VerifyCity(CookieCount==3,"park cookies");
+            VerifyCity(CookieCount==3&&BenchLit(1)&&!BenchLit(0)&&!GiftReady,"one bench cannot release the lock");
+            yield return Walk(1,new V(23.84f,0,12.65f),1.8f);
+            yield return Walk(1,BenchLeft,1.6f,true);
+            yield return new WaitForSeconds(.54f);
+            VerifyCity(GiftReady&&Stage==BenchStage,"paired latches");
+            if(check)yield return CityView("seats",new V(20.56f,5.6f,16.2f),new V(26,1.5f,17));
+            yield return Walk(0,GiftSpot(BenchStage),1.36f);
+            yield return new WaitForSeconds(.33f);
+            VerifyCity(Stage==PhoneStage,"bench gift");
+            yield return Walk(1,new V(23.76f,0,13.2f),1.24f);
             yield return Look(-98,4,.55f);
             yield return Pair(new V(23.3f,0,19.35f),new V(23.45f,0,20.5f),1.35f);
             yield return Look(-80,6,.35f);
@@ -211,7 +287,7 @@ namespace TwoSantas.Game
             VerifyCity(bouncedUntil[0]>Time.time,"belly jump");
             yield return Walk(0,Phone,.83f);
             yield return new WaitForSeconds(.54f);
-            VerifyCity(Stage==5,"payphone roof");
+            VerifyCity(Stage==Inspection&&CookieCount==5,"payphone roof");
             if(check)yield return Snap("phone");
             yield return Look(-72,1,.62f);
             yield return Pair(new V(-10,0,65.15f),new V(-9.6f,0,65.9f),4.55f);
@@ -224,7 +300,10 @@ namespace TwoSantas.Game
             else yield return new WaitForSeconds(1.05f);
             yield return Pair(Pad(0),Pad(1),2.4f);
             yield return new WaitForSeconds(.68f);
-            VerifyCity(Stage==HotBridge&&Kg(0)==80&&Kg(1)==150,"loaded 30 kg");
+            VerifyCity(CargoLoaded&&Stage==Inspection&&Kg(0)==80&&Kg(1)==150,"loaded 30 kg");
+            yield return Pair(GiftSpot(Inspection)-Across*.52f,GiftSpot(Inspection)+Across*.52f,3);
+            yield return new WaitForSeconds(.22f);
+            VerifyCity(Stage==HotBridge,"bridge gift");
             if(!check&&siren)ExportClip(siren.clip);
             yield return new WaitForSeconds(1.54f);
             if(check)yield return Snap("sunrise");
@@ -234,6 +313,7 @@ namespace TwoSantas.Game
             Debug.Log($"City heat {HeatSeconds:F2}s {Kg(0):F2}/{Kg(1):F2}");
             VerifyCity(Kg(0)<80&&Kg(1)<150,"heat starts after warning");
             yield return Pair(Crest-Forward*2-Across*.58f,Crest-Forward*2+Across*.58f,26);
+            yield return new WaitForSeconds(.19f);
             VerifyCity(Stage==Descent&&Kg(0)==80&&Kg(1)==150,"summit recovery");
             if(check)yield return Snap("crest");
             int side=1;
@@ -244,10 +324,7 @@ namespace TwoSantas.Game
             VerifyCity(Stage==Shore,"rolling impact");
             Debug.Log($"City speed {lastImpact:F2} at {actors[side].Feet}");
             if(check)yield return Snap("break");
-            yield return Walk(1-side,Finish,9);
-            yield return new WaitForSeconds(.6f);
-            VerifyCity(won,"escape");
-            if(check)yield return Snap("together");
+            yield return Finale(check);
             Debug.Log($"City full run {won} {Kg(0):F1}/{Kg(1):F1}");
             Application.Quit();
         }
