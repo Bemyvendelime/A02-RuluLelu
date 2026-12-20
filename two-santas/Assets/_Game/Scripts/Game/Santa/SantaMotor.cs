@@ -24,7 +24,9 @@ namespace TwoSantas.Game
             bool grounded = (roll || santa.FixedInput.Jump) && Grounded(santa, out normal);
             if (roll)
                 velocity = Roll(current, input, santa.Mass, tuning.move, grounded, normal, santa.Pool.IsCity);
-            else if (santa.Pool.IsCity && !inPit && !santa.FixedInput.Jump && input.sqrMagnitude > .01f && Mathf.Abs(current.y) < .45f)
+            // A full-size roller can otherwise stall against the raised steel deck from rest.
+            if (santa.Pool.IsCity && !inPit && !santa.FixedInput.Jump && input.sqrMagnitude > .01f &&
+                Mathf.Abs(current.y) < .45f && (!roll || CityRoute.Distance(santa.Feet, CityRoute.Switch) < 2.6f))
                 StepKerb(santa, input.normalized, input.magnitude * stats.MoveSpeed * tuning.move * Time.fixedDeltaTime);
             if (!santa.Pool.IsSurvival && santa.Mass == 0)
                 velocity.y = tuning.rise;

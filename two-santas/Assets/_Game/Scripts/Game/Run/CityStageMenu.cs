@@ -23,6 +23,7 @@ namespace TwoSantas.Game
         void SelectStage(int n)
         {
             if(n<0||n>=CityStageCount)return;
+            ResetDeparture();
             ResetThrows();
             Stage=selectedStart=n;
             RoadOpen=roofCheckpoint=false;
@@ -70,6 +71,7 @@ namespace TwoSantas.Game
             link?.SetCutscene(true);
             for(int i=0;i<2;i++)controls[i].next=default;
             if(siren&&siren.isPlaying)siren.Pause();
+            PlayCitySound(clickSound,.36f);
         }
         void CloseStageMenu(bool jump)
         {
@@ -84,7 +86,7 @@ namespace TwoSantas.Game
                 Cursor.lockState=CursorLockMode.Locked;
                 Cursor.visible=false;
             }
-            music.PlayOneShot(tap,.43f);
+            PlayCitySound(jump?confirmSound:clickSound,jump?.5f:.3f);
         }
 
         bool ReadStageMenu()
@@ -144,6 +146,7 @@ namespace TwoSantas.Game
         void ReadPauseMenu(Keyboard keys,Vector2 pointer,float w,float h,bool clicked)
         {
             bool confirm=false;
+            int previous=stageChoice;
             if(keys!=null)
             {
                 if(keys.upArrowKey.wasPressedThisFrame||keys.downArrowKey.wasPressedThisFrame||
@@ -161,6 +164,7 @@ namespace TwoSantas.Game
                     break;
                 }
             }
+            if(stageChoice!=previous&&!confirm)PlayCitySound(clickSound,.3f);
             if(!confirm)return;
             if(stageChoice==0){CloseStageMenu(false);return;}
 

@@ -30,7 +30,27 @@ namespace TwoSantas.Game
         bool city;
         public V FoodAt(int index)=>city?CityRoute.Cookies[index]:foodSpots[index];
         public bool HasFood(int index)=>meals[index].parent.gameObject.activeSelf;
-        public void TakeFood(int index)=>meals[index].parent.gameObject.SetActive(false);
+        public int FoodTaken
+        {
+            get
+            {
+                int count=0;
+                for(int i=0;i<FoodCount;i++)if(!HasFood(i))count++;
+                return count;
+            }
+        }
+        public void TakeFood(int index)
+        {
+            meals[index].parent.gameObject.SetActive(false);
+            RefreshCookies();
+        }
+        void RefreshCookies()
+        {
+            if(!city)return;
+            // Hide unused locations once the bag is full without marking them as collected.
+            bool available=FoodTaken<CityRoute.CookieSlots;
+            foreach(var meal in meals)meal.gameObject.SetActive(available);
+        }
         public void ResetFood()
         {
             for(int i=0;i<FoodCount;i++) savedFood[i]=true;
@@ -43,6 +63,7 @@ namespace TwoSantas.Game
         public void RestoreFood()
         {
             for(int i=0;i<FoodCount;i++) meals[i].parent.gameObject.SetActive(savedFood[i]);
+            RefreshCookies();
         }
         readonly Transform[] stars = new Transform[2], halos = new Transform[2];
         Transform[] flakes;

@@ -8,7 +8,7 @@ namespace TwoSantas.Game
     {
         private Santa santa;
         private Palette art;
-        private Transform suit, head, hat, shadow;
+        private Transform suit, head, hat, shadow, navel;
         private readonly Transform[] boots = new Transform[4];
         private float punchTime = -1, hitTime = -1, stride;
         private SantaTailor tailor;
@@ -45,6 +45,7 @@ namespace TwoSantas.Game
             hat.SetParent(transform,false);
             tailor.Cap(hat);
             for(int i=0;i<4;i++)boots[i]=tailor.Piece(transform,"Toe",SantaTailor.Dough,Vector3.one);
+            navel=tailor.Piece(transform,"Belly crease",new Color32(196,126,68,255),Vector3.one);
             visualRadius = santa.Capsule.radius;
             blinkPhase = red ? 0f : 1.65f;
             shadow = BallPart(transform, "Shadow", Leather, Vector3.zero, Vector3.one);
@@ -307,8 +308,10 @@ namespace TwoSantas.Game
             }
             else UpdateRoll(rollRadius);
             collapse=Mathf.MoveTowards(collapse,santa.State==SantaState.Starved?1:0,dt*2.4f);
-            if(santa.BellyDown&&brace==0)springTime=now+.206f;
-            brace=Mathf.MoveTowards(brace,santa.BellyDown&&!celebrating?1:0,dt*4.45f);
+            bool lieBack=santa.BellyDown&&!celebrating;
+            float lastBrace=brace;
+            brace=Mathf.MoveTowards(brace,lieBack?1:0,dt*(lieBack?2.9f:3.45f));
+            if(lastBrace<.92f&&brace>=.92f)springTime=now;
             float belly=Ease(brace);
             float elapsed=now-springTime;
             float squash=elapsed>=0&&elapsed<.59f?.31f*Mathf.Cos(34*elapsed)*Mathf.Exp(-8*elapsed):0;
@@ -327,30 +330,42 @@ namespace TwoSantas.Game
             float d=w*.93f;
             h=Mathf.Lerp(h,rollRadius,tuck);
             w=Mathf.Lerp(w,rollRadius,tuck);d=Mathf.Lerp(d,rollRadius,tuck);
-            h=Mathf.Lerp(h,santa.BellyHeight*.5f*(1-squash),belly);
+            // Roll onto the back. The local Z radius becomes the height above the floor.
+            float backAngle=90*belly;
+            float sine=Mathf.Sin(backAngle*Mathf.Deg2Rad);
+            h=Mathf.Lerp(h,(radius+.38f)*(1+.40f*squash),belly);
             w=Mathf.Lerp(w,(radius+.25f)*(1+.43f*squash),belly);
-            d=Mathf.Lerp(d,(radius+.38f)*(1+.51f*squash),belly);
+            d=Mathf.Lerp(d,santa.BellyHeight*.5f*(1-squash+.014f*breath),belly);
             h*=1-.58f*collapse;w*=1+.23f*collapse;d*=1+.22f*collapse;
             float liftBody=.12f*active+jumpJoy+.044f*Mathf.Abs(step)+.07f*air;
-            var offset=Vector3.up*(h+liftBody-MassStats.Height*.5f);
+            // Support radius of the rotated ellipsoid keeps its back on the ground.
+            float verticalRadius=Mathf.Sqrt(Mathf.Lerp(h*h,d*d,sine*sine));
+            float footprint=Mathf.Sqrt(Mathf.Lerp(d*d,h*h,sine*sine));
+            var offset=Vector3.up*(verticalRadius+liftBody-MassStats.Height*.5f);
             offset+=facing*Vector3.forward*(.094f*cast-.052f*wind-.09f*flinch);
             float lean=active*(pace*travel.z*7+6*rising-8*falling+9*landing-18*hurt+12*jab
                 -14*wind+14*cast-17*flinch+6*catchOpen+11*hot+13*tired);
             float sway=active*(step*6-travel.x*pace*9+cheer*Mathf.Sin(cheerT*7)*10+hurt*Mathf.Sin(hit*31)*10);
-            var pose=spin*facing*Quaternion.Euler(lean,active*(step*5-11*jab),sway);
+            var pose=spin*facing*Quaternion.Euler(lean-backAngle,active*(step*5-11*jab),sway);
             suit.localPosition=offset;
             suit.localRotation=pose;
             suit.localScale=new Vector3(w*2*(1+pulse*.105f),h*2,d*2*(1+pulse*.135f));
+            // Keep the little crease on the curved surface as the belly springs back.
+            Show(navel,belly>.36f);
+            float crease=Ease((belly-.36f)/.52f);
+            navel.localPosition=offset+pose*new Vector3(0,-h*.17f,d*.98545f*(1+pulse*.135f));
+            navel.localRotation=pose*Quaternion.Euler(Mathf.Atan2(.17f*d,.98545f*h)*Mathf.Rad2Deg,0,0);
+            navel.localScale=new Vector3(.127f*w,.040f*h,.013f)*crease;
             float reach=Mathf.Max(cast,catchOpen*.74f);
             float grasp=Mathf.Max(cheer,Mathf.Max(nibble*.6f,Mathf.Max(tired*.52f,wind*.5f)));
             tailor.ShapeBody(reach,grasp,jab,wind,flinch);
             // Eyes and smile are pinned to a tangent on the upper hemisphere.
-            float faceAngle=(.605f+.105f*belly+.039f*breath-.05f*heat);
+            float faceAngle=(.605f-.071f*belly+(.039f-.026f*belly)*breath-.05f*heat);
             float z=Mathf.Sqrt(1-faceAngle*faceAngle);
             head.localPosition=offset+pose*new Vector3(0,h*faceAngle,d*z*(1+pulse*.135f)+.004f);
             float pitch=-Mathf.Atan2(faceAngle*d,z*h)*Mathf.Rad2Deg;
             head.localRotation=pose*Quaternion.Euler(pitch,0,0);
-            head.localScale=Vector3.one*(Mathf.Min(h,w)*1.22f);
+            head.localScale=Vector3.one*(Mathf.Min(h,w)*1.22f*(1-.17f*belly));
             float blink=Mathf.Abs(Mathf.Repeat(clock+blinkPhase,3.65f)-3.5f);
             float open=Ease(blink/.083f)*(1-Mathf.Clamp01(hurt+collapse+.82f*landing+.82f*Mathf.Max(0,chew)
                 +.48f*hot+.84f*beat+wind*.89f+flinch*.93f));
@@ -367,9 +382,9 @@ namespace TwoSantas.Game
             sweat.localScale=new Vector3(.054f,.112f,.058f)*Arc(drop,1);
             float brim=w*.94f;
             float bend=active*(Mathf.Sin(idle*1.3f+stride)*4+lean*.48f+15*landing-11*launch+9*jab+8*chew-12*wind+10*cast);
-            hat.localScale=new Vector3(brim,h*1.12f,brim)*(1-.42f*tuck);
-            hat.localPosition=offset+pose*new Vector3(0,h*(.945f-.27f*tuck),-.009f);
-            hat.localRotation=pose*Quaternion.Euler(bend-33*tuck,0,active*(step*5+3*breath+cheer*11*Mathf.Sin(cheerT*9)));
+            hat.localScale=new Vector3(brim,Mathf.Lerp(h,w,belly)*1.12f,brim)*(1-.42f*tuck);
+            hat.localPosition=offset+pose*new Vector3(0,h*(.945f-.27f*tuck),-.009f+.085f*belly);
+            hat.localRotation=pose*Quaternion.Euler(bend-33*tuck+belly*(24+20*squash),0,active*(step*5+3*breath+cheer*11*Mathf.Sin(cheerT*9)));
             for(int i=0;i<4;i++)
             {
                 float x=(i-1.5f)*.354f;
@@ -379,7 +394,11 @@ namespace TwoSantas.Game
                 var foot=new Vector3(x*w+leg*travel.x*.112f,footLift-.8f,
                     (Mathf.Abs(x)<.3f?.028f:-.018f)+leg*travel.z*.157f);
                 var folded=new Vector3(x*w,-h*.75f,0);
-                boots[i].localPosition=Vector3.Lerp(facing*foot,offset+pose*folded,Mathf.Max(tuck,Mathf.Max(collapse,belly)));
+                // Lift the toes with the turn, then let them settle just past the belly.
+                var tucked=Vector3.Lerp(facing*foot,offset+pose*folded,Mathf.Max(tuck,collapse));
+                float kick=.19f*Mathf.Sin(belly*Mathf.PI)+belly*(.055f+.025f*Mathf.Sin(idle*1.7f+i*1.5f)+.16f*squash);
+                var toes=new Vector3(x*w,-h*(.98f-.43f*x*x),kick);
+                boots[i].localPosition=Vector3.Lerp(tucked,offset+pose*toes,Mathf.Clamp01(2.4f*belly));
                 boots[i].localRotation=pose*Quaternion.Euler(leg*23,0,-leg*9);
                 boots[i].localScale=new Vector3(w*.373f,toe*2.13f,toe*2.17f)*(1-.48f*tuck);
             }
@@ -388,7 +407,7 @@ namespace TwoSantas.Game
             if(floor)shadow.position=ground.point+Vector3.up*.012f;
             shadow.rotation=facing;
             float contact=Mathf.Lerp(1,.5f,Mathf.InverseLerp(.8f,6,ground.distance));
-            shadow.localScale=new Vector3(w*1.68f*contact,.012f,d*1.37f*contact);
+            shadow.localScale=new Vector3(w*1.68f*contact,.012f,footprint*1.37f*contact);
             Flecks();
         }
     }

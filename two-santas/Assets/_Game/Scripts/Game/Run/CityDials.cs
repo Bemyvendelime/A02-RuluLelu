@@ -288,9 +288,10 @@ namespace TwoSantas.Game
         }
         void UpdateCargoDials(bool snap)
         {
+            int filled=CookieCount;
             for(int k=0;k<cookieSockets.Length;k++)
             {
-                bool collected=!map.HasFood(k);
+                bool collected=k<filled;
                 if(cookieSockets[k].activeSelf!=collected)cookieSockets[k].SetActive(collected);
             }
             // WeighTeam drives the live pairs. A retry may return to an earlier

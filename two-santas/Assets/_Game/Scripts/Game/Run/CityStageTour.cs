@@ -75,7 +75,7 @@ namespace TwoSantas.Game
                 VerifyCity(Stage==n&&!stageMenu&&Time.timeScale==speed&&!won&&!Cutscene,"stage selection "+n);
                 VerifyCity(Kg(0)==red[n]&&Kg(1)==green[n]&&!ThrowPending,"starting mass "+n);
                 VerifyCity(CookieCount==cookies[n]&&GiftCount==gifts[n]&&!GiftReady,"starting inventory "+n);
-                for(int k=0;k<CookieTotal;k++)
+                for(int k=0;k<map.FoodCount;k++)
                     VerifyCity(map.HasFood(k)==(k>=cookies[n]),$"stage {n} cookie {k}");
                 VerifyCity(Caller==(n==Inspection?0:-1)&&CargoLoaded==(n>Inspection),"cargo assignment "+n);
                 VerifyCity(!RoadOpen&&!roofCheckpoint&&JoinedRoad==(n==Descent),"checkpoint flags "+n);

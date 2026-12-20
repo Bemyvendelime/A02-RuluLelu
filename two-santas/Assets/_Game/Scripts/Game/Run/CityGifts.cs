@@ -31,7 +31,7 @@ namespace TwoSantas.Game
         bool GiftReady {get;set;}
         bool Cutscene {get;set;}
         float ShotTime {get;set;}
-        string PreviewTitle=>finalShot?"마지막 선물":Stage==HotBridge?"균열이 번지는 대교":Stage==Descent?"도시로 돌아가는 길":CityTitle;
+        string PreviewTitle=>departing?DepartureTitle:finalShot?"두 산타 모두 우주선으로 복귀!":Stage==HotBridge?"균열이 번지는 대교":Stage==Descent?"도시로 돌아가는 길":CityTitle;
 
         Transform present,lid,padlock,shackle,burst;
         readonly Transform[] flecks=new Transform[32];
@@ -87,11 +87,12 @@ namespace TwoSantas.Game
 
         void ResetGifts()
         {
-            GiftReady=finalShot=wasNear=false;
+            GiftReady=wasNear=false;
+            finalShot=Returning;
             knock=LastMissTime=-10;
             ResetBalance();
             foreach(var camera in cams)camera.fieldOfView=66;
-            present.gameObject.SetActive(Stage!=FountainStage);
+            present.gameObject.SetActive(!Returning&&Stage!=FountainStage);
             burst.gameObject.SetActive(false);
         }
         void SolveGift()
@@ -99,7 +100,7 @@ namespace TwoSantas.Game
             if(GiftReady||Stage!=GiftSteps[Chapter(Stage)])return;
             GiftReady=true;
             released=Time.time;
-            music.PlayOneShot(tap,.76f);
+            PlayCitySound(latchSound,.58f);
             if(tour)Debug.Log($"City unlocked {Stage+1} frame {Time.frameCount}");
         }
         void TouchGift()
@@ -125,7 +126,7 @@ namespace TwoSantas.Game
         }
         void AnimateGift()
         {
-            if(won)return;
+            if(won||Returning)return;
             bool pickup=Cutscene&&ShotTime<.5f;
             // The previous gift still opens during the first half-second of the plaza shot.
             bool show=pickup||!finalShot&&Stage!=FountainStage;
@@ -172,7 +173,7 @@ namespace TwoSantas.Game
             normalRate=Time.timeScale;
             Time.timeScale=Stage==FountainStage?normalRate*.65f:0;
             link?.SetCutscene(true);
-            music.PlayOneShot(ring,.85f);
+            PlayCitySound(wrapSound,Stage==FountainStage?.42f:.65f);
             burst.position=at;
             for(int i=0;i<2;i++)
             {
@@ -204,11 +205,11 @@ namespace TwoSantas.Game
                 if(before<1.83f&&ShotTime>=1.83f)music.PlayOneShot(splashAudio,.94f);
                 PresentSpan(Mathf.Clamp01((ShotTime-.85f)/1.45f));
                 FilmCollapse(ShotTime-.85f);
-                PoseSeesaw(10,false,false,false,true);
+                PoseSeesaw(10,false,false,true);
             }
             if(before<.5f&&ShotTime>=.5f)
             {
-                music.PlayOneShot(tap,.65f);
+                PlayCitySound(cheerSound,finalShot?.65f:.43f);
                 SetFixtures(true);
                 if(finalShot)balanceStand.gameObject.SetActive(false);
                 else if(Stage==Descent)ResetSeesaw();
@@ -225,14 +226,8 @@ namespace TwoSantas.Game
                 if(Stage==HotBridge){yaw[i]=-45;pitch[i]=-6;}
                 if(Stage==Descent&&!finalShot){yaw[i]=135;pitch[i]=8;}
             }
+            if(finalShot)BeginReturn();
             SyncCityGuestView();
-            if(finalShot)
-            {
-                won=true;
-                FilmGift();
-                present.gameObject.SetActive(false);
-                burst.gameObject.SetActive(false);
-            }
         }
         void OnDisable()
         {
@@ -259,8 +254,9 @@ namespace TwoSantas.Game
             float lens=50;
             if(finalShot)
             {
-                look=WeighIn+V.up*1.17f;
-                eye=look+Downhill*(4.5f+t*2.8f)+V.up*(1.1f+t*1.8f)+Across*(2.6f-3*t);
+                look=Skid+V.up*1.04f;
+                eye=Skid+V.Lerp(new V(5.65f,5.4f,8.8f),new V(2.7f,3.16f,6.6f),t);
+                lens=52;
             }
             else switch(Stage)
             {
@@ -306,7 +302,7 @@ namespace TwoSantas.Game
             }
             foreach(var camera in cams)
             {
-                camera.cullingMask=finalShot||Stage==PitStage&&ShotTime<1.25f?~0:~((1<<8)|(1<<9));
+                camera.cullingMask=finalShot?FlightMask:Stage==PitStage&&ShotTime<1.25f?~0:~((1<<8)|(1<<9));
                 camera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(look-eye));
                 camera.fieldOfView=lens-3*t;
             }

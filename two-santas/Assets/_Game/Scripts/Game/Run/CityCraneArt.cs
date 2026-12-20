@@ -8,10 +8,11 @@ namespace TwoSantas.Game
     {
         // The overhead camera looks through the rails. The other Santa still
         // sees the complete machine, including the travelling cable drums.
-        const int CraneRailLayer=15;
+        const int CraneRailLayer=16;
+        int CraneDialLayer=>craneDial.aligned.layer;
         const float RailY=7.55f;
         Transform craneRig,craneBeam,craneTrolley,craneShoe,craneWires,craneLever;
-        Renderer shoeLens,consoleLens,craneBeacon;
+        Renderer shoeLens,consoleLens,craneBeacon,operatorLamp;
 
         static void GantryBox(Fragments batch,V center,float w,float h,float d)
         {
@@ -153,6 +154,9 @@ namespace TwoSantas.Game
             console.localRotation=Quaternion.Euler(0,37,0);
             Bar(console,Iron,V.up*.157f,new V(.52f,.31f,.51f));
             Bar(console,Brass,V.up*.571f,new V(.35f,.71f,.36f));
+            // The driver sees the desk light. The sender sees its twin across the gap.
+            Bar(console,Iron,new V(0,.667f,-.2f),new V(.69f,.29f,.113f));
+            operatorLamp=Bar(console,Brass,new V(0,.667f,-.264f),new V(.578f,.184f,.044f)).GetComponent<Renderer>();
             var desk=ClueRoot(console,"Console",V.up*.925f);
             desk.localRotation=Quaternion.Euler(16,0,0);
             Bar(desk,Brass,V.zero,new V(.94f,.225f,.553f));
@@ -181,9 +185,18 @@ namespace TwoSantas.Game
             craneShoe.localPosition=magnet;
             craneWires.localScale=new V(1,RailY-.39f-magnet.y-.455f,1);
             if(!amber)return;
-            Material signal=aligned?mint:loaded?warning:amber;
+            int rider=ConsoleRider;
+            bool powered=JoinedRoad||rider>=0&&CanDriveCrane(rider);
+            float load=JoinedRoad?Threshold:rider<0?0:Kg(rider);
+            craneDial.Set(load,powered,true);
+            float tread=Mathf.Lerp(.096f,.054f,load/Threshold);
+            sawPan.localPosition=V.up*Mathf.MoveTowards(sawPan.localPosition.y,tread,Time.fixedDeltaTime*.32f);
+            Material power=powered?mint:rider>=0?warning:amber;
+            LightCue(sawRing,power);
+            LightCue(operatorLamp,power);
+            Material signal=active?(aligned?mint:loaded?warning:amber):power;
             LightCue(shoeLens,signal);
-            LightCue(consoleLens,active?signal:amber);
+            LightCue(consoleLens,signal);
             LightCue(craneBeacon,active&&Time.time% .64f<.32f?warning:signal);
         }
     }

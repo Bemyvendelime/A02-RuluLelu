@@ -7,7 +7,7 @@ namespace TwoSantas.Game
 {
     public sealed partial class OpeningMenu
     {
-        internal const float FlightLength=9.12f;
+        internal const float FlightLength=10.45f;
         internal float FlightTime=>State==ScreenState.Story||State==ScreenState.Leaving&&!chooseStage?elapsed:-1;
         SnowRun city;
         bool recording;
@@ -34,16 +34,16 @@ namespace TwoSantas.Game
         void DrawFlight()
         {
             float t=elapsed;
-            float bar=54*(1-Mathf.SmoothStep(0,1,(t-7.8f)/1.27f));
+            float bar=54*(1-Mathf.SmoothStep(0,1,(t-9.85f)/.6f));
             if(bar<1)return;
             Fill(new Rect(0,0,W,bar),Night);
             Fill(new Rect(0,H-bar,W,bar),Night);
-            if(t<7.80f)
+            if(t<9.85f)
             {
                 Text(new Rect(41,0,415,54),"은하 특송    /    지구행    1224편",20,cream,true);
                 if(!recording)Text(new Rect(W-315,0,272,54),"Space   건너뛰기",19,cream,true,TextAnchor.MiddleRight);
             }
-            if(t>8.45f)return;
+            if(t>10.05f)return;
             string speaker,line;
             Color color;
             if(t<1.47f){speaker="12월 24일";line="지구로 첫 배달을 온 두 외계인 산타";color=gold;}
@@ -51,7 +51,7 @@ namespace TwoSantas.Game
             else if(t<4.6f){speaker="빨강";line="그거 선물 발사 버튼이야!";color=new Color32(255,140,117,255);}
             else if(t<5.82f)return;
             else if(t<7.36f){speaker="자동 항법";line="안전하게 착륙했습니다.";color=new Color32(136,231,255,255);}
-            else{speaker="빨강";line="…선물부터 줍자.";color=new Color32(255,140,117,255);}
+            else{speaker="빨강";line="흩어진 선물 6개를 다 모아서 우주선으로 돌아오자!";color=new Color32(255,140,117,255);}
             label.fontStyle=FontStyle.Bold;
             label.fontSize=36;
             float width=label.CalcSize(new GUIContent(line)).x;

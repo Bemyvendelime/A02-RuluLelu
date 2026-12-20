@@ -45,6 +45,10 @@ namespace TwoSantas.Game
             Backlight(beacon,1.6f);
             if(!FrontEnd){ParkSaucer();return;}
             scar.gameObject.SetActive(false);
+            BuildFlightCast();
+        }
+        void BuildFlightCast()
+        {
             cast=Fixture("Flight cast",V.zero);
             for(int i=0;i<2;i++)BuildPilot(i);
             for(int j=0;j<cargo.Length;j++)
@@ -62,12 +66,14 @@ namespace TwoSantas.Game
             }
             for(int j=0;j<dust.Length;j++)
                 dust[j]=map.Art.Part(cast,"Puff",map.Art.Ball,j%3==1?new Color32(184,158,133,255):new Color32(235,218,181,255),V.zero,V.one);
-            for(int j=0;j<crashConfetti.Length;j++)
+            if(!departing)for(int j=0;j<crashConfetti.Length;j++)
                 crashConfetti[j]=map.Art.Part(cast,"Confetti",j%4==0?map.Art.Star:map.Art.Cube,j%3==0?Wrap:j%3==1?Ribbon:Enamel,V.zero,V.one);
             for(int j=0;j<4;j++)
                 exhaust[j]=map.Art.Part(cast,"Thruster",map.Art.Ball,j%2==1?Enamel:new Color32(53,248,249,255),V.zero,V.one);
             flightSpeaker=gameObject.AddComponent<AudioSource>();
-            flyby=SaucerFlyby();collisionChime=SaucerCrash();eject=SaucerParcel();
+            flyby=departing?SaucerLift():SaucerFlyby();
+            collisionChime=departing?null:SaucerCrash();
+            eject=SaucerParcel();
             for(int i=0;i<2;i++)actors[i].gameObject.SetActive(false);
         }
         internal void DumpFlightAudio(string folder)

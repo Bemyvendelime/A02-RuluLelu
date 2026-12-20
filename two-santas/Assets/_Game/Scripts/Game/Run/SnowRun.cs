@@ -163,7 +163,7 @@ namespace TwoSantas.Game
             clock=IslandCity?0:300;
             started=expired=won=false;
             if(!map)BuildWorld();
-            if(IslandCity)ResetThrows();
+            if(IslandCity){ResetDeparture();ResetThrows();}
             Stage=0;
             pool.Restore(MassPool.StartKg,MassPool.StartKg);
             map.ResetFood();
@@ -191,7 +191,8 @@ namespace TwoSantas.Game
                 return;
             }
             focus=next;
-            music.PlayOneShot(tap,.38f);
+            if(IslandCity)PlayCitySound(clickSound,.35f);
+            else music.PlayOneShot(tap,.38f);
             if(IslandCity&&string.IsNullOrEmpty(CityMessage(focus)))
                 CityNotice(focus,focus==0?"1P  빨강 산타":"2P  초록 산타",.88f);
         }
@@ -219,6 +220,7 @@ namespace TwoSantas.Game
             }
             if(IslandCity)
             {
+                BuildCityAudio();
                 BuildGifts();
                 BuildLanding();
                 BuildClues();
@@ -241,6 +243,7 @@ namespace TwoSantas.Game
         V SpawnAt(int i)
         {
             if(!IslandCity)return map.start+new V(i==0?-.58f:.58f,0,i==0?0:1.55f);
+            if(Returning)return CityRoute.BalancePad(i)+CityRoute.Downhill*3.6f+V.up*.12f;
             if(Stage==CityRoute.PitStage)return CityRoute.Spawn(Stage,PitSlot(i));
             if(Stage==selectedStart)
             {
@@ -290,6 +293,8 @@ namespace TwoSantas.Game
                 var a=actors[i];
                 a.SetState(SantaState.Normal);
                 a.Body.rotation=Quaternion.identity;
+                landingSpeed[i]=nextRollSound[i]=0;
+                rollingSoundActive[i]=false;
                 a.Teleport(SpawnAt(i));
                 a.GetComponent<SantaVisual>().ResetMotion();
                 a.Face(Quaternion.Euler(0,yaw[i],0)*V.forward);
@@ -310,6 +315,7 @@ namespace TwoSantas.Game
                     CollectCookies();
                     StepThrows();
                     StepBelly();
+                    StepMotionAudio();
                 }
                 StepCity();
                 return;
@@ -383,7 +389,7 @@ namespace TwoSantas.Game
         {
             if(FrontEnd)return;
             if(IslandCity&&!tour&&ReadStageMenu())return;
-            if(Cutscene){TickShot();return;}
+            if(Cutscene){if(departing)TickDeparture();else TickShot();return;}
             // A punch can have depleted the target during the last physics tick.
             if(Playing)CheckDeath();
             var keys=Keyboard.current;
@@ -444,7 +450,7 @@ namespace TwoSantas.Game
                         music.PlayOneShot(ring);
                     }
                     if(f.Move.sqrMagnitude>.01f||f.Jump||f.Punch||f.Grab||f.Share)started=true;
-                    if(f.Jump)music.PlayOneShot(tap,.42f);
+                    if(f.Jump&&!IslandCity)music.PlayOneShot(tap,.42f);
                     controls[i].next=f;
                 } else controls[i].next=default;
             }
@@ -527,7 +533,9 @@ namespace TwoSantas.Game
         }
         void LateUpdate()
         {
+            if(IslandCity)MixCityAudio();
             if(FrontEnd){FrameLanding(FrontEnd.FlightTime);return;}
+            if(departing){FrameDeparture();return;}
             shake=Mathf.Max(0,shake-Time.deltaTime);
             if(IslandCity)
             {
@@ -541,7 +549,7 @@ namespace TwoSantas.Game
                 UpdateBridgeSpray();
                 AnimateGift();
             }
-            if(Cutscene||IslandCity&&won)FilmGift();
+            if(Cutscene)FilmGift();
             else
             {
                 if(!framingCity)Follow(cams[0],focus);

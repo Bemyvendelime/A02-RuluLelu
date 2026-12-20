@@ -20,6 +20,9 @@ namespace TwoSantas.Game
 
         void BuildRelayArt()
         {
+            float height=StairwellTop.y-HighPad.y;
+            var stairwell=Fixture("Rooftop stairwell",StairwellTop-V.up*(height*.5f));
+            stairwell.gameObject.AddComponent<BoxCollider>().size=new V(4.95f,height,4.95f);
             for(int lane=0;lane<2;lane++)
             {
                 bool high=lane==0;

@@ -31,12 +31,14 @@ namespace TwoSantas.Game
         }
 
         bool InBurrow(int i)=>Stage>=PitStage&&OverOpening(actors[i].Feet)&&actors[i].Feet.y<-.45f;
-        bool Planted(int i)=>actors[i].State==SantaState.Normal&&!IsBelly(i)&&
+        bool Settled(int i)=>actors[i].State==SantaState.Normal&&
             Mathf.Abs(actors[i].Body.linearVelocity.y)<1f&&Standing(i);
+        bool Planted(int i)=>!IsBelly(i)&&Settled(i);
         bool OnRim(int i)
         {
             V p=actors[i].Feet;
-            return !OverOpening(p)&&Mathf.Abs(p.y-Burrow.y)<.15f&&Distance(p,Burrow)<=4.6f&&Planted(i);
+            return (Stage==FountainStage||!OverOpening(p))&&Mathf.Abs(p.y-Burrow.y)<.15f&&
+                Distance(p,Burrow)<=4.6f&&Settled(i);
         }
         bool OnFountain(int i)
         {
@@ -46,7 +48,7 @@ namespace TwoSantas.Game
         }
         bool OnBurrowFloor(int i)=>InBurrow(i)&&Mathf.Abs(actors[i].Feet.y-(Burrow.y-1))<.14f&&Planted(i);
         bool BurrowPair=>Stage==FountainStage
-            ? OnFountain(0)&&OnRim(1)||OnFountain(1)&&OnRim(0)
+            ? (OnFountain(0)&&OnRim(1)||OnFountain(1)&&OnRim(0))&&Distance(actors[0].Feet,actors[1].Feet)<=5
             : Stage==PitStage&&(OnBurrowFloor(0)&&OnRim(1)||OnBurrowFloor(1)&&OnRim(0));
 
         // Clear the stone lip in either direction, both before and after the collapse.
@@ -67,7 +69,7 @@ namespace TwoSantas.Game
                 for(int i=0;i<2;i++)
                 {
                     V p=actors[i].Feet;
-                    if(OverOpening(p)||p.y<-.05f||!Planted(i))return;
+                    if(OverOpening(p)||p.y<-.05f||!Settled(i))return;
                 }
                 AdvanceMechanism();
                 return;
@@ -121,12 +123,12 @@ namespace TwoSantas.Game
         {
             if(Stage==FountainStage)
             {
-                if(!BurrowPair)return "";
+                if(!BurrowPair||OverOpening(actors[i].Feet))return "";
                 return OnFountain(i)?"이 높이에서 더 묵직하게 떨어진다면…":"B로 분수 위 친구에게 점토 보내기";
             }
             if(ThrowPending)return "";
             if(InBurrow(i))return Kg(i)<Threshold?"방향을 잡고 Space로 뛰어오르기":"B로 점토를 던져 몸을 가볍게";
-            if(InBurrow(1-i))return OnRim(i)?"친구가 던지는 점토를 받아 주자":"구덩이 가장자리로 다가가자";
+            if(InBurrow(1-i)&&Kg(1-i)>=Threshold)return OnRim(i)?"친구가 던지는 점토를 받아 주자":"구덩이 가장자리로 다가가자";
             return "";
         }
     }

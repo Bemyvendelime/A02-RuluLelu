@@ -7,7 +7,8 @@ namespace TwoSantas.Game
     public sealed partial class SnowRun
     {
         Transform sawRig,sawPlank,sawPan;
-        Renderer sawAnvil,sawFeather,sawBeacon,sawRing;
+        Renderer sawAnvil,sawFeather,sawRing;
+        readonly Dial craneDial=new Dial();
 
         void BuildSeesawArt()
         {
@@ -124,9 +125,9 @@ namespace TwoSantas.Game
 
         void BuildSawPad()
         {
-            var station=ClueRoot(sawRig,"Crane station",V.forward*11.3f);
+            var station=ClueRoot(sawRig,"Crane station",V.forward*RescueZ);
             Disk(station,Iron,V.up*.037f,3.1f,.078f).Rotate(90,0,0);
-            sawPan=ClueRoot(station,"Feather pan",V.up*.096f);
+            sawPan=ClueRoot(station,"Operator tread",V.up*.096f);
             var ring=Disk(sawPan,Brass,V.down*.007f,2.93f,.065f);
             ring.Rotate(90,0,0);
             sawRing=ring.GetComponent<Renderer>();
@@ -138,25 +139,20 @@ namespace TwoSantas.Game
                 Bar(sawPan,Silver,turn*V.forward*1.13f+V.up*.009f,new V(.106f,.023f,.258f))
                     .localRotation=turn*Quaternion.Euler(0,28,0);
             }
-            Bar(station,Iron,new V(-1.56f,.92f,1.28f),new V(.17f,1.84f,.17f));
-            var sign=ClueRoot(station,"Feather",new V(-1.56f,1.89f,1.28f));
-            sign.Rotate(10,-9,0);
-            Disk(sign,Iron,V.zero,1.55f,.18f);
-            sawBeacon=Disk(sign,Brass,V.back*.036f,1.41f,.045f).GetComponent<Renderer>();
-            BrakeFeather(sign,V.back*.094f,2.82f);
+            // Reuse the park's spring gauge, including its red index and ratchet.
+            var gauge=ClueRoot(station,"Operator gauge",new V(-.15f,0,-.37f));
+            gauge.localRotation=Quaternion.Euler(0,180,0);
+            MountDial(gauge,craneDial,1,Brass,Threshold,true);
         }
 
-        void PoseSeesaw(float angle,bool ready,bool hit,bool padHeld,bool visible)
+        void PoseSeesaw(float angle,bool ready,bool hit,bool visible)
         {
             if(sawRig.gameObject.activeSelf!=visible)sawRig.gameObject.SetActive(visible);
             if(!visible)return;
             sawPlank.localRotation=Quaternion.Euler(angle,0,0);
-            sawPan.localPosition=V.up*(padHeld ? .054f : .096f);
             if(!amber)return;
             LightCue(sawAnvil,hit?mint:ready?amber:warning);
             LightCue(sawFeather,ready||hit?mint:amber);
-            LightCue(sawRing,padHeld?mint:amber);
-            LightCue(sawBeacon,padHeld?mint:amber);
         }
     }
 }

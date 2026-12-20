@@ -111,7 +111,7 @@ namespace TwoSantas.Game
         {
             public MassPool.ThrownMass mass;
             public float age, squash;
-            public bool relay;
+            public bool relay,crane;
             public MassFlight flight;
             public Transform root, ball, trail;
             public V aim;
@@ -135,14 +135,14 @@ namespace TwoSantas.Game
                 CityNotice(i, Kg(i) <= 1 ? "위험! 친구에게 점토를 받아요" :
                     maxThrowKg <= 0 ? "저울의 목표 체중을 확인하세요" :
                     parcels.Count >= 6 ? "먼저 점토를 주워 주세요" : "친구가 더 받을 수 없어요");
-                music.PlayOneShot(alarm, .5f);
+                PlayCitySound(deniedSound,.44f);
                 return;
             }
             if (!pool.TryThrow(me.Id, Time.time < confirmToss[i], out var mass, maxThrowKg))
             {
                 confirmToss[i] = Time.time + 2;
                 CityNotice(i, "0 kg 위험! B 한 번 더 누르면 1 kg 남겨요", 2);
-                music.PlayOneShot(alarm, .8f);
+                PlayCitySound(deniedSound,.55f);
                 return;
             }
             confirmToss[i] = 0;
@@ -151,15 +151,18 @@ namespace TwoSantas.Game
             float kg = mass.Kg;
             V aim = Quaternion.Euler(Mathf.Clamp(pitch[i], -35, 45), yaw[i], 0) * V.forward;
             // Partners at the outside edges of paired decks can stand over four metres apart.
-            if(AtWeighIn || AtBalance)aim = (actors[1-i].Center - me.Center).normalized;
-            bool atScales = AtWeighIn || AtBalance || CityRoute.Distance(me.Feet, CityRoute.Crossing) < 3f;
+            // At the narrow gate, the plate is behind the player facing the gap.
+            bool toPlate=Stage==CityRoute.GateStage&&!GatePassed&&operatorId==1-i&&
+                CityRoute.Distance(me.Feet,CityRoute.Switch)<4.6f;
+            if(AtWeighIn || AtBalance || toPlate)aim = (actors[1-i].Center - me.Center).normalized;
+            bool atScales = AtWeighIn || AtBalance || toPlate || CityRoute.Distance(me.Feet, CityRoute.Crossing) < 3f;
             bool relay = BothRoofs&&!RelayCharged;
-            bool burrow=BurrowPair;
-            var flight = relay ? ArcPass(i,RelaySeconds) : burrow ? BurrowPass(i) :
+            bool burrow=BurrowPair,crane=CanPassToConsole(i);
+            var flight = relay ? ArcPass(i,RelaySeconds) : crane ? ArcPass(i,1.2f) : burrow ? BurrowPass(i) :
                 MassFlight.Launch(me.Center, aim, actors[1-i].Center, atScales);
             var visual=me.GetComponent<SantaVisual>();
             bool grounded=Physics.Raycast(me.Feet+V.up*.1f,V.down,.22f,1,QueryTriggerInteraction.Ignore);
-            var parcel=new Parcel { mass=mass, flight=flight, relay=relay,
+            var parcel=new Parcel { mass=mass, flight=flight, relay=relay, crane=crane,
                 age=grounded?-.16f:0, aim=aim, autoAim=atScales, burrow=burrow };
             parcel.root=new GameObject("Thrown clay").transform;
             parcel.root.SetParent(map.transform,false);
@@ -183,7 +186,7 @@ namespace TwoSantas.Game
                 me.Assist(me.Body.linearVelocity-recoil);
             }
             CityNotice(i,$"점토 던짐  −{kg:0.#} kg");
-            music.PlayOneShot(tap,.7f);
+            if(!grounded)PlayCitySound(tossSound,.6f);
         }
         void ShapeThrow(Parcel parcel,Santa sender)
         {
@@ -243,7 +246,9 @@ namespace TwoSantas.Game
                     if(parcel.age>=-.0001f)
                     {
                         parcel.age=0;
+                        PlayCitySound(tossSound,.6f);
                         parcel.flight=parcel.relay?ArcPass(sender,RelaySeconds):
+                            parcel.crane?ArcPass(sender,1.2f):
                             parcel.burrow?BurrowPass(sender):
                             MassFlight.Launch(from.Center,parcel.aim,actors[receiver].Center,parcel.autoAim);
                     }
@@ -262,7 +267,7 @@ namespace TwoSantas.Game
                 if(incoming.sqrMagnitude < 5.76f && V.Dot(incoming,flight.Velocity)<0)
                     actors[receiver].GetComponent<SantaVisual>().Incoming(incoming,Mathf.InverseLerp(2.4f,.96f,incoming.magnitude));
                 bool caught = flight.TryCatch(actors[receiver].Capsule);
-                if (!caught && flight.Position.y >= -7f && parcel.age < (parcel.relay||parcel.burrow ? 3.2f : 20f)) continue;
+                if (!caught && flight.Position.y >= -7f && parcel.age < (parcel.relay||parcel.burrow||parcel.crane ? 3.2f : 20f)) continue;
 
                 parcels.RemoveAt(j);
                 RemoveClay(parcel);
@@ -272,7 +277,7 @@ namespace TwoSantas.Game
                 if (caught)
                 {
                     CityNotice(receiver, $"점토 받음  +{gain:0.#} kg");
-                    music.PlayOneShot(ring, .8f);
+                    PlayCitySound(catchSound,.71f);
                     if(parcel.relay && BothRoofs)RelayCaught=true;
                     CityCaught(sender, receiver, gain);
                 }

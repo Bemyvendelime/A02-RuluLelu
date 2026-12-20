@@ -214,6 +214,7 @@ namespace TwoSantas.Game
         void FinishCityHud(float w,float h)
         {
             // Cover the switch from pickup to flyover, then ease back into the player camera.
+            if(departing){wasFilming=false;return;}
             if(wasFilming&&!Cutscene)fadeInUntil=Time.unscaledTime+.12f;
             wasFilming=Cutscene;
             float fade=Cutscene?Mathf.Max((.12f-Mathf.Abs(ShotTime-.5f))/.10f,(ShotTime-2.86f)/.14f):
@@ -272,16 +273,17 @@ namespace TwoSantas.Game
         {
             float cx=w*.5f,cy=h*.5f;
             if(Cutscene){CityCinema(w,h);return;}
-            CityHeader(cx);
+            if(!won)CityHeader(cx);
 
             if(won||starved>=0)
             {
-                string result=won?$"선물 {GiftTotal}개를 모두 찾았다!":$"{starved+1}P 산타가 0 kg이 됐어요";
-                string record=won?$"두 산타의 기록   {CityElapsed:0.0}초":"두 산타가 함께 다시 도전해요";
+                if(won)cy=h*.62f;
+                string result=won?"다시 배달하러 출발!":$"{starved+1}P 산타가 0 kg이 됐어요";
+                string record=won?$"선물 {GiftTotal}개 회수   ·   기록 {CityElapsed:0.0}초":"두 산타가 함께 다시 도전해요";
                 Paint(new Rect(cx-228,cy-94,456,188),Ink);
                 Type(new Rect(cx-226,cy-80,452,58),result,32,Honey);
                 Type(new Rect(cx-226,cy-19,452,40),record,20,Cream);
-                Type(new Rect(cx-226,cy+37,452,36),won?"R   처음부터":"R   구간 재시도      Shift + R   처음부터",17,Cream);
+                Type(new Rect(cx-226,cy+37,452,36),won?"R   처음부터      Esc   메뉴":"R   구간 재시도      Shift + R   처음부터",17,Cream);
                 return;
             }
             if(Playing)
@@ -300,6 +302,14 @@ namespace TwoSantas.Game
             CityWeightCard(left,24,h,local);
             CityWeightCard(1-left,w-274,h,local);
             string message=CityToast(focus);
+            if(!started&&Stage==0)
+            {
+                var task=new Rect(cx-232,h-116,464,42);
+                Paint(task,Ink);
+                GiftIcon(task.x+28,task.center.y,.85f);
+                task.xMin+=41;
+                FitCityText(task,Mission,20,Cream);
+            }
             string clue=message.Length>0?message:!started?"클릭으로 시작     WASD 이동     Space 점프":CityHint(focus);
             if(!string.IsNullOrWhiteSpace(clue))
             {

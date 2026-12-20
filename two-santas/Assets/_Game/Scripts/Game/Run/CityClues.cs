@@ -57,6 +57,8 @@ namespace TwoSantas.Game
                 for(int i=0;i<2;i++)
                 {
                     gateEyes[i].gameObject.SetActive(Stage==GateStage);
+                    if(Stage!=GateStage)
+                        for(int n=0;n<3;n++)LightCue(gateTeeth[i,n],gateEnamel);
                     if(clueStage==Descent)signs[i].localRotation=Quaternion.identity;
                 }
                 clueStage=Stage;
@@ -85,9 +87,12 @@ namespace TwoSantas.Game
 
         readonly Transform[] gateEyes=new Transform[2];
         readonly Renderer[] gateLens=new Renderer[2];
+        readonly Renderer[,] gateTeeth=new Renderer[2,3];
+        Material gateEnamel;
         float jamUntil;
         void StampGate()
         {
+            gateEnamel=gateTeeth[0,0].sharedMaterial;
             prints=Fixture("Narrowing boot prints",Gate);
             for(int n=0;n<6;n++)
             {
@@ -96,6 +101,7 @@ namespace TwoSantas.Game
                 float x=n<4?-1.91f+.39f*n:-.2f+.43f*(n-4);
                 var boot=ClueRoot(prints,"Boot",new V(x,n<4?-.08f:.01f,sign*(.21f-.023f*n)));
                 boot.Rotate(0,-sign*7,0);
+                boot.localScale=new V(1-.09f*n,1,1-.09f*n);
                 Color ink=n<4?Iron:Enamel;
                 Bar(boot,ink,V.left*.115f,new V(.086f,.008f,.122f));
                 Bar(boot,ink,V.right*.053f,new V(.174f,.008f,.144f));
@@ -111,22 +117,23 @@ namespace TwoSantas.Game
         }
         void ReadGate()
         {
-            bool fits=false;
-            float closest=float.PositiveInfinity;
-            for(int i=0;i<2;i++)
+            // The three enamel teeth on each leaf follow the physical opening.
+            bool fits=GatePassed||GateClearance&&opening>=Gap;
+            if(!fits)
             {
-                V p=actors[i].Feet-Gate;
-                if(Mathf.Abs(p.z)>.75f||Mathf.Abs(p.x)>1.3f||p.y>.57f)continue;
-                if(p.sqrMagnitude>=closest)continue;
-                closest=p.sqrMagnitude;
-                fits=Kg(i)<=LightLoad;
-                if(!fits&&Mathf.Abs(p.x)<.95f)jamUntil=Time.time+.4f;
+                for(int i=0;i<2;i++)
+                {
+                    V p=actors[i].Feet-Gate;
+                    if(Mathf.Abs(p.z)<.75f&&Mathf.Abs(p.x)<.95f&&p.y<.57f)jamUntil=Time.time+.4f;
+                }
             }
-            bool stuck=!GatePassed&&!fits&&Time.time<jamUntil;
+            bool stuck=!fits&&Time.time<jamUntil;
+            int lit=fits?3:opening>=SecondGap?2:opening>=FirstGap?1:0;
             for(int i=0;i<2;i++)
             {
-                LightCue(gateLens[i],stuck?warning:fits||GatePassed?mint:amber);
-                gateEyes[i].localRotation=Quaternion.AngleAxis(stuck?13*Mathf.Sin(Time.time*45):0,V.right);
+                for(int n=0;n<3;n++)LightCue(gateTeeth[i,n],n>=lit?gateEnamel:fits?mint:amber);
+                LightCue(gateLens[i],stuck?warning:fits?mint:amber);
+                gateEyes[i].localRotation=Quaternion.AngleAxis(fits?180:stuck?13*Mathf.Sin(Time.time*45):0,V.right);
             }
         }
 

@@ -7,6 +7,10 @@ namespace TwoSantas.Game
     // the escape road turns north-west, and the bridge centreline is x + z = 54.72.
     internal static class CityRoute
     {
+        // Return via the diagonal coastal road, then the avenue west of the park.
+        internal static readonly V[] HomeRoute={
+            new V(0,0,54.72f),new V(0,0,31.4f),new V(0,0,10.8f),new V(-.8f,0,3.53f)
+        };
         internal static readonly V Crossing = new V(-1.9f,0,6.8f);
         internal static readonly V Switch = new V(6.42f,.02f,6.8f);
         internal static readonly V Gate = new V(9.79f,.11f,6.8f);
@@ -39,7 +43,9 @@ namespace TwoSantas.Game
         internal static readonly V Breach=Arch+Forward*6;
         internal static readonly V Shade=Breach-Forward*15.8f;
         internal static readonly V Crest=Breach+Forward*13;
-        internal const float Gap = .82f, Threshold = 110f, Impact = 7.5f;
+        // Only the final detent clears the light capsule's 70 cm diameter.
+        internal const float FirstGap=.48f, SecondGap=.60f, Gap=.82f;
+        internal const float Threshold = 110f, Impact = 7.5f;
 
         // The two weigh pads face along the road, five metres before the lifting arm.
         internal static readonly V WeighIn = Arm-Forward*5.4f;
@@ -78,16 +84,20 @@ namespace TwoSantas.Game
             _=>throw new System.ArgumentOutOfRangeException(nameof(step))
         };
         internal const float WarningSeconds=3;
+        // The apartment mesh includes a stairwell but its original collider ends at the terrace.
+        internal static readonly V StairwellTop=new V(30.281f,29.271f,77.362f);
+        internal const int CookieSlots=6, RoofCookie=6;
         internal static readonly V[] Cookies = {
             new V(16.2f,.08f,7.18f),       // palm walk
             new V(23.96f,.08f,13.04f),      // fountain approach
             BenchRight,                     // bench on the exit side
             new V(32.12f,.02f,40.35f),      // north path just inside the park railings
             new V(5.11f,.04f,58.26f),       // footpath before the phone booth
-            new V(-21.25f,.02f,84.45f)     // beach-side footpath by the palms
+            new V(-21.25f,.02f,84.45f),    // beach-side footpath by the palms
+            StairwellTop+new V(1.54f,0,-1.58f) // visible from the lift and the door
         };
         internal static readonly string[] CookieNames = {
-            "야자수 길", "분수 광장", "공원 벤치", "공원 북문", "전화 부스 앞", "해변 산책로"
+            "야자수 길", "분수 광장", "공원 벤치", "공원 북문", "전화 부스 앞", "해변 산책로", "옥상 출입구"
         };
 
         internal static V Scale(int i)=>Crossing+V.forward*(i==0?1.15f:-1.15f);

@@ -7,17 +7,9 @@ namespace TwoSantas.Game
 {
     public sealed partial class SnowRun
     {
-        // HasFood is the single source of truth. A pickup belongs to the team even after R.
-        int CookieTotal=>map.FoodCount;
-        int CookieCount
-        {
-            get
-            {
-                int found=0;
-                for(int k=0;k<CookieTotal;k++)if(!map.HasFood(k))found++;
-                return found;
-            }
-        }
+        // Seven locations share six slots. The cargo dial still needs exactly 30 kg.
+        const int CookieTotal=CookieSlots;
+        int CookieCount=>map.FoodTaken;
         int CookieLoad=>CookieCount*CookieKg;
         bool CargoLoaded=>Stage>Inspection||Stage==Inspection&&GiftReady;
         float CityElapsed=>clock;
@@ -27,8 +19,8 @@ namespace TwoSantas.Game
 
         void CollectCookies()
         {
-            if(CargoLoaded)return;
-            for(int k=0;k<CookieTotal;k++)
+            if(CargoLoaded||CookieCount>=CookieTotal)return;
+            for(int k=0;k<map.FoodCount;k++)
             {
                 if(!map.HasFood(k))continue;
                 V target=map.FoodAt(k);
@@ -36,11 +28,17 @@ namespace TwoSantas.Game
                 {
                     var p=actors[i].Feet;
                     if(Mathf.Abs(p.y-target.y)>.42f||Distance(p,target)>(k==4?1.22f:.96f))continue;
+                    if(k==RoofCookie&&!Standing(i))continue;
                     map.TakeFood(k);
                     actors[i].GetComponent<SantaVisual>().Snack();
                     map.SaveFood();
-                    music.PlayOneShot(tap,.85f);
-                    Announce(CookieCount==CookieTotal?"쿠키를 모두 찾았다!":$"{CookieNames[k]} 쿠키  ·  {CookieCount}/{CookieTotal}");
+                    PlayCitySound(biteSound,.82f);
+                    if(CookieCount==CookieTotal)
+                    {
+                        Announce($"쿠키 가방이 가득 찼다!   {CookieCount}/{CookieTotal}");
+                        return;
+                    }
+                    Announce($"{CookieNames[k]} 쿠키  ·  {CookieCount}/{CookieTotal}");
                     break;
                 }
             }

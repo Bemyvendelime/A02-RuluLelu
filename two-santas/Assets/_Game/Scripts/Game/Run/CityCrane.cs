@@ -27,6 +27,31 @@ namespace TwoSantas.Game
         static V Socket(int slot)=>new V(0,SocketY,SpanLength*(.25f+.5f*slot));
         static bool NearConsole(V p)=>Distance(p,new V(SawLane,0,RescueZ))<=1.55f&&p.y>=-.1f&&p.y<.2f;
 
+        bool CanDriveCrane(int who)=>Kg(who)>=Threshold;
+        bool AtCranePad(int i)=>actors[i]&&actors[i].State==SantaState.Normal&&
+            NearConsole(BridgeFeet(i))&&Standing(i);
+
+        int ConsoleRider
+        {
+            get
+            {
+                if(craneDriver>=0)return craneDriver;
+                if(Stage!=SeesawStage||JoinedRoad)return -1;
+                bool first=AtCranePad(0),second=AtCranePad(1);
+                if(first&&second)return Kg(0)>=Kg(1)?0:1;
+                return first?0:second?1:-1;
+            }
+        }
+
+        // The launched Santa is too light to work the controls. A throw from
+        // the seesaw bank follows an arc to the pad, with a real catch at the end.
+        bool CanPassToConsole(int sender)
+        {
+            if(Stage!=SeesawStage||JoinedRoad||craneDriver>=0||!AtCranePad(1-sender))return false;
+            V p=BridgeFeet(sender);
+            return p.z>=-8&&p.z<=.7f&&Mathf.Abs(p.x)<4.6f&&p.y>=-.1f&&p.y<2;
+        }
+
         void BuildCrane()
         {
             BuildCraneArt();
@@ -67,9 +92,15 @@ namespace TwoSantas.Game
         bool ReadCrane(int who,InputFrame input)
         {
             if(JoinedRoad||GiftReady)return false;
-            if(craneDriver<0&&input.Jump&&actors[who].State==SantaState.Normal&&
-                NearConsole(BridgeFeet(who))&&Standing(who))
+            if(craneDriver<0&&input.Jump&&AtCranePad(who))
             {
+                if(!CanDriveCrane(who))
+                {
+                    CityNotice(who,"발판이 덜 눌렸다  ·  친구의 점토가 필요해",1.8f);
+                    CityNotice(1-who,"시소 쪽에서 B로 조종대에 점토 보내기",1.8f);
+                    PlayCitySound(deniedSound,.42f);
+                    return true;
+                }
                 latched=true;
                 craneDriver=who;
                 actors[who].Teleport(OnBridge(SawLane,RescueZ,.035f));
@@ -108,7 +139,7 @@ namespace TwoSantas.Game
             view.orthographicSize=Mathf.Max(6.5f,10.6f/view.aspect);
             V eye=OnBridge(1.25f,6.8f,11.6f);
             V sight=OnBridge(0,6.8f,.6f);
-            view.cullingMask=~(1<<CraneRailLayer);
+            view.cullingMask=~((1<<CraneRailLayer)|(1<<CraneDialLayer));
             view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(sight-eye));
         }
 
@@ -214,7 +245,7 @@ namespace TwoSantas.Game
                 // the starting bank. Previously placed pieces stay attached.
                 if(!JoinedRoad)latched=OnFarSide(0)||OnFarSide(1);
             }
-            else if(craneInput.Grab)ReleaseCrane();
+            else if(craneInput.Grab||!CanDriveCrane(craneDriver))ReleaseCrane();
 
             if(hoisting!=HoistMotion.Free)Winch(dt);
             else if(craneDriver>=0)SteerHoist(dt,craneInput.Jump);
@@ -258,7 +289,14 @@ namespace TwoSantas.Game
         {
             if(craneDriver!=who)
             {
-                if(craneDriver<0&&OnFarSide(who))return NearConsole(BridgeFeet(who))?"Space  크레인 조종":"깃털 발판 옆에 조종대가 있다";
+                if(craneDriver<0&&OnFarSide(who))
+                {
+                    if(!AtCranePad(who))return "조종대 옆 쇠발판에 올라서자";
+                    if(!CanDriveCrane(who))return "발판의 바늘이 빨간 선에 닿지 않는다";
+                    return "Space  크레인 조종";
+                }
+                if(craneDriver<0&&AtCranePad(1-who)&&!CanDriveCrane(1-who))
+                    return CanPassToConsole(who)?"B로 건너편 친구에게 점토 보내기":"시소 쪽으로 가서 점토를 보내자";
                 return lockedPanels==0?"건너편 조종대에 크레인이 연결돼 있다":"한 칸이 더 필요하다";
             }
             if(hoisting!=HoistMotion.Free)return carrying?"강판을 옮기는 중":"자석이 움직이는 중";

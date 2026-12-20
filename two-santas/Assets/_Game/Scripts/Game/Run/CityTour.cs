@@ -50,17 +50,130 @@ namespace TwoSantas.Game
             VerifyCity(ParkLatched&&depression==1,"lock in preview");
             framingCity=false;
             yield return new WaitForSeconds(.21f);
-            yaw[0]=145;
-            yield return Walk(0,Gate-V.right*1.6f,1.25f);
-            yaw[0]=90;
-            yield return Walk(0,Gate+V.right*4.7f,1.8f);
-            yield return new WaitForSeconds(.6f);
-            VerifyCity(GatePassed,"preview gate");
+            yield return CrossParkGate(false);
             Application.Quit();
         }
         IEnumerator PressView(string name)
         {
             yield return CityView(name,Switch+new V(-3.29f,1.34f,1.73f),Switch+V.up*.62f);
+        }
+
+        void CheckParkGaps(bool open)
+        {
+            // Sample the entire opening at walking and jumping heights. The
+            // east entrance has two panels and a central stone post.
+            void Fence(string name,V center,V normal,float width,bool blocked=true)
+            {
+                V tangent=V.Cross(V.up,normal);
+                for(float offset=-width*.5f;offset<=width*.5f;offset+=.15f)
+                for(float y=.65f;y<=3.01f;y+=1.15f)
+                {
+                    V p=center+offset*tangent+V.up*y;
+                    bool hit=Physics.Raycast(p-normal,normal,2,1,QueryTriggerInteraction.Ignore);
+                    if(hit==blocked)continue;
+                    VerifyCity(false,$"park {name} at {p} expected blocked={blocked}");
+                    return;
+                }
+            }
+            Fence("west",new V(9.615f,0,21.643f),V.right,4.95f);
+            Fence("south",new V(26.025f,0,-14.908f),V.forward,4.92f);
+            Fence("east",new V(43.546f,0,9.268f),V.left,9.9f);
+            Fence("north",NorthGate,V.back,3.6f,!open);
+            if(open)
+            {
+                // Hedges project beyond the jambs. Check the heavy partner's
+                // clearance at the gate itself, after the actual 160 kg crossing.
+                float radius=PhysicsTuning.Current.Radius(6);
+                VerifyCity(!leaves[0].gameObject.activeSelf&&!leaves[1].gameObject.activeSelf&&
+                    !Physics.CheckSphere(Gate+V.up*(radius+.05f),radius,1,QueryTriggerInteraction.Ignore),
+                    "park front clear for heavy partner");
+                return;
+            }
+            // The plate already opens a slit wide enough for a ray. Sweep the
+            // smallest player's footprint across the gate plane and both jambs.
+            var body=actors[0].Capsule;
+            float jump=TwoSantas.Core.MassStats.For(actors[0].Mass).JumpHeight*PhysicsTuning.Current.jump;
+            for(int i=-48;i<=48;i++)
+            for(int j=0;j<=2;j++)
+            {
+                V feet=Gate+V.forward*(i*.05f)+V.up*(.05f+jump*j*.5f);
+                if(Physics.CheckCapsule(feet+V.up*body.radius,feet+V.up*(body.height-body.radius),
+                    body.radius,1,QueryTriggerInteraction.Ignore))continue;
+                VerifyCity(false,$"park front bypass at {feet} with gap {opening}");
+                return;
+            }
+        }
+
+        IEnumerator ShareAtGate(int sender,int expectedRed)
+        {
+            V toFriend=actors[1-sender].Feet-actors[sender].Feet;
+            yaw[sender]=sender==0?90:Mathf.Atan2(toFriend.x,toFriend.z)*Mathf.Rad2Deg;
+            pitch[sender]=0;
+            demo[sender].Share=true;
+            yield return null;
+            demo[sender]=default;
+            VerifyCity(ThrowPending&&PendingKg(sender)==20,"gate transfer in flight");
+            if(expectedRed==40)
+            {
+                // Walk into the slit before the parcel even leaves the hand.
+                yield return Walk(0,Gate+V.right,.09f);
+                VerifyCity(ThrowPending&&Kg(0)==40&&Kg(1)==140&&!GateClearance&&!GatePassed&&
+                    opening==SecondGap&&actors[0].Feet.x<Gate.x,"uncaught clay cannot open the last detent");
+            }
+            float end=Time.time+1.3f;
+            while(ThrowPending&&Time.time<end)yield return null;
+            yield return new WaitForSeconds(.25f);
+            VerifyCity(!ThrowPending&&Kg(0)==expectedRed&&Kg(1)==200-expectedRed,
+                $"gate catch reaches {expectedRed}/{200-expectedRed}");
+        }
+
+        // The same real B throws and walks run in the close-up, practice and full tour.
+        IEnumerator CrossParkGate(bool check,bool jump=false)
+        {
+            focus=0;
+            yaw[0]=90;pitch[0]=4;
+            yield return Walk(0,Gate-V.right*1.69f,3.2f);
+            V eye=Gate+new V(-2.1f,2.4f,1.1f),target=Gate+V.up*1.22f;
+            for(int attempt=0;attempt<2;attempt++)
+            {
+                yaw[0]=90;
+                yield return Walk(0,Gate+V.right,.56f);
+                int kg=80-20*attempt;
+                float gap=attempt==0?FirstGap:SecondGap;
+                VerifyCity(ParkLatched&&!GatePassed&&Kg(0)==kg&&opening==gap&&
+                    actors[0].Feet.x<Gate.x&&actors[0].Feet.x>Gate.x-.7f,$"{kg} kg stopped by the ironwork");
+                if(check)yield return CityView(attempt==0?"gate-first":"gate-second",eye,target);
+                yield return ShareAtGate(0,kg-20);
+            }
+            VerifyCity(GateClearance&&opening==Gap&&!GatePassed,"40 kg fits but still needs to walk through");
+            if(check)yield return CityView("gate-clearance",eye,target);
+            yaw[0]=90;
+            if(jump)
+            {
+                yield return Walk(0,Gate-V.right*1.49f,.6f);
+                yield return new WaitForSeconds(.16f);
+                var crossing=StartCoroutine(Walk(0,Gate+new V(3,0,.47f),1.66f,true));
+                float end=Time.time+1.75f;
+                while(!GatePassed&&Time.time<end)yield return null;
+                VerifyCity(GatePassed&&actors[0].Feet.y>Gate.y+1,"diagonal jump unlocks the gift in midair");
+                yield return Snap("gate-jump");
+                yield return crossing;
+            }
+            else yield return Walk(0,Gate+V.right*3,1.66f);
+            yield return new WaitForSeconds(.43f);
+            VerifyCity(Stage==GateStage&&GatePassed&&opening>=3.85f&&actors[0].Feet.x>Gate.x+.6f,
+                "first crossing opens both leaves");
+            if(check)yield return Snap("gate");
+            focus=1;
+            yaw[1]=90;pitch[1]=0;
+            yield return Walk(1,Gate+V.right*1.12f,2.1f);
+            yield return new WaitForSeconds(.35f);
+            VerifyCity(GatePassed&&Kg(1)==160&&actors[1].Feet.x>Gate.x+.6f,"heavy partner follows at full weight");
+            yield return ShareAtGate(1,60);
+            yield return ShareAtGate(1,80);
+            VerifyCity(GatePassed&&opening>=3.85f,"gate stays open after returning the clay");
+            focus=0;
+            Debug.Log($"City gate {actors[0].Feet} {actors[1].Feet} {Kg(0)}/{Kg(1)} kg");
         }
         // Inspect every composition and test the lock → pickup boundary independently
         // of the unassisted traversal. Only used by -santaTour -giftShots.
@@ -80,6 +193,11 @@ namespace TwoSantas.Game
                     VerifyCity(GiftCount==gift+1&&Stage==RelayStage,"one gift per collapse");
                     continue;
                 }
+                if(Stage==Descent)
+                {
+                    RoadOpen=true;
+                    pool.Restore(115,115);
+                }
                 var goal=GiftSpot(Stage);
                 actors[0].Teleport(goal+V.up*.12f);
                 actors[1].Teleport(SpawnAt(1));
@@ -90,6 +208,7 @@ namespace TwoSantas.Game
                 yield return new WaitForSeconds(.23f);
                 VerifyCity(GiftCount==gift+1,"one gift per contact");
             }
+            yield return ReturnToShip(true);
             VerifyCity(won,"final shot");
             NewRun();
             VerifyCity(!won&&GiftCount==0&&cams[0].fieldOfView==66&&cams[1].fieldOfView==66,"camera on replay");
@@ -140,13 +259,78 @@ namespace TwoSantas.Game
             VerifyCity(GiftReady&&Kg(0)==115&&Kg(1)==115,"level beam opens lock");
             if(check)yield return Snap("level");
             yield return Walk(heavy,GiftSpot(Descent),1.7f);
-            yield return new WaitForSeconds(.55f);
+            yield return ReturnToShip(check);
             VerifyCity(won&&GiftCount==GiftTotal,"all chapter gifts");
             if(check)yield return Snap("together");
         }
         IEnumerator CityTour()
         {
             Time.captureFramerate=30;
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-endingCheck")>=0)
+            {
+                SelectStage(Descent);
+                RoadOpen=true;
+                pool.Restore(115,115);
+                SaveCheckpoint();
+                ResetRoom();
+                yield return new WaitForSeconds(.52f);
+                SolveGift();
+                actors[0].Teleport(GiftSpot(Descent)+V.up*.04f);
+                yield return new WaitForSeconds(.23f);
+                VerifyCity(!won&&GiftCount==GiftTotal&&Returning,"last gift starts return");
+                yield return new WaitForSeconds(.27f);
+                yield return Snap("home-start");
+                ResetRoom();
+                yield return new WaitForSeconds(.35f);
+                VerifyCity(Returning&&!present.gameObject.activeSelf&&!balanceStation.gameObject.activeSelf,"retry keeps six gifts");
+                yield return ReturnToShip(true);
+                VerifyCity(won,"both pilots reached the ending");
+                NewRun();
+                yield return new WaitForSeconds(.2f);
+                VerifyCity(!won&&!Returning&&GiftCount==0&&actors[0].isActiveAndEnabled&&actors[1].isActiveAndEnabled&&
+                    cams[0].fieldOfView==66&&Distance(saucer.position,Skid)<.1f,"replay starts beside parked saucer");
+                yield return Snap("home-replay");
+                Debug.Log("City ending check complete");
+                Application.Quit();
+                yield break;
+            }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-gateCheck")>=0)
+            {
+                SelectStage(GateStage);
+                yield return new WaitForSeconds(.45f);
+                VerifyCity(Kg(0)==80&&Kg(1)==120,"gate practice start");
+                CheckParkGaps(false);
+                yield return CityView("park-west",new V(4.1f,2.4f,20.3f),new V(9.615f,1.4f,21.64f));
+                yield return CityView("park-south",new V(26,2.8f,-21),new V(26,1.3f,-14.9f));
+                yield return CityView("park-east",new V(51.7f,3.5f,9.27f),new V(43.55f,1.55f,9.27f));
+                yield return CityView("park-north",NorthGate+new V(0,3,6),NorthGate+V.up*1.3f);
+                yield return Walk(1,Switch,1.6f);
+                yield return new WaitForSeconds(.62f);
+                yield return CrossParkGate(true,true);
+                CheckParkGaps(true);
+                // Simulate a single physics step where the plate rises just as the
+                // runner crosses the opening. The latch must engage before the release.
+                SelectStage(GateStage);
+                pool.Restore(40,160);
+                yield return new WaitForSeconds(.42f);
+                yield return Walk(1,Switch,1.6f);
+                yield return new WaitForSeconds(.64f);
+                VerifyCity(GateClearance&&opening==Gap,"ready for plate release");
+                actors[0].Teleport(Gate-V.right*.14f+V.up*.9f);
+                yield return new WaitForFixedUpdate();
+                actors[0].Teleport(Gate+V.right*.06f+V.up*.9f);
+                actors[1].Teleport(Switch-V.right*2+V.up*.15f);
+                yield return new WaitForSeconds(.5f);
+                VerifyCity(GatePassed&&GiftReady&&actors[0].Feet.x>Gate.x,"same tick release still unlocks the gift");
+                yield return Walk(0,Gate+new V(3,0,.6f),1.2f);
+                yield return Walk(1,Switch,1.6f);
+                yield return new WaitForSeconds(1.2f);
+                VerifyCity(GatePassed&&GiftReady&&opening>=3.85f,"gate remains open on return");
+                VerifyCity(Distance(actors[1].Feet,Switch)<1.12f,"160 kg can roll back onto the plate");
+                Debug.Log("City gate checks complete");
+                Application.Quit();
+                yield break;
+            }
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-fountainCheck")>=0)
             {
                 yield return InspectFountain();
@@ -180,6 +364,7 @@ namespace TwoSantas.Game
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-roofCheck")>=0)
             {
                 Stage=RelayStage;
+                map.TakeFood(0); // Deliberately miss the fountain cookie.
                 pool.Restore(100,100);
                 SaveCheckpoint();
                 ResetRoom();
@@ -188,7 +373,20 @@ namespace TwoSantas.Game
                 actors[1].Teleport(Burrow+new V(1.02f,.1f,2.38f));
                 yield return new WaitForSeconds(.28f);
                 yield return Rooftops(true);
+                VerifyCity(CookieCount==5&&map.HasFood(1),"rooftop pickup replaces a missed street cookie");
+                actors[0].Teleport(Cookies[5]+V.up*.04f);
+                actors[1].Teleport(Cookies[1]+V.up*.04f);
+                yield return new WaitForSeconds(.32f);
+                VerifyCity(CookieCount==6&&CookieLoad==30&&map.HasFood(5),"simultaneous last pickups cannot overfill the bag");
+                Stage=Inspection;
+                Caller=1;
+                SaveCheckpoint();
+                ResetRoom();
+                for(int i=0;i<2;i++)actors[i].Teleport(Pad(i)+V.up*.36f);
+                yield return new WaitForSeconds(.94f);
+                VerifyCity(CargoLoaded&&Kg(0)==80&&Kg(1)==150&&cookieSockets[5].activeSelf,"spare fills the sixth socket and passes inspection");
                 NewRun();
+                VerifyCity(map.HasFood(RoofCookie)&&CookieCount==0,"rooftop cookie resets on new run");
                 Stage=Descent;
                 pool.Restore(80,150);
                 SaveCheckpoint();
@@ -441,6 +639,29 @@ namespace TwoSantas.Game
             yield return other;
             Debug.Log($"City path {red} reached {actors[0].Feet} / {actors[1].Feet}");
         }
+        IEnumerator CheckRoofCookie()
+        {
+            var door=StairwellTop+new V(3.55f,HighPad.y-StairwellTop.y,-.72f);
+            yield return Pair(door,door,2.5f);
+            yield return new WaitForSeconds(.26f);
+            VerifyCity(CookieCount==3&&map.HasFood(RoofCookie),"walking to the door leaves the cookie upstairs");
+            focus=0;
+            yield return Look(-90,-20,.37f);
+            yield return Snap("roof-door");
+            demo[1].Grab=true;yield return null;demo[1]=default;
+            yield return new WaitForSeconds(.48f);
+            demo[0].Jump=true;yield return null;demo[0]=default;
+            float limit=Time.time+1.6f;
+            while(Time.time<limit&&actors[0].Feet.y<StairwellTop.y+.1f)yield return null;
+            VerifyCity(actors[0].Feet.y>=StairwellTop.y,"belly jump clears the stairwell");
+            yield return CityView("roof-cookie",StairwellTop+new V(9,4.2f,-6),StairwellTop+new V(1.9f,.1f,-.5f));
+            yield return Walk(0,Cookies[RoofCookie],1.05f);
+            yield return new WaitForSeconds(.62f);
+            VerifyCity(Mathf.Abs(actors[0].Feet.y-StairwellTop.y)<.1f&&!map.HasFood(RoofCookie)&&CookieCount==4,
+                "landing on the stairwell collects one spare cookie");
+            yield return Snap("roof-collected");
+        }
+
         IEnumerator Rooftops(bool check)
         {
             VerifyCity(Kg(0)==100&&Kg(1)==100,"equal weights carried to the roofs");
@@ -465,8 +686,10 @@ namespace TwoSantas.Game
             pitch[1]=27;
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-roofCheck")>=0)
             {
+                yield return CheckRoofCookie();
                 ResetRoom();
                 yield return new WaitForSeconds(.32f);
+                VerifyCity(CookieCount==4&&!map.HasFood(RoofCookie),"retry preserves the spare cookie");
                 VerifyCity(actors[0].Feet.y>25.9f&&actors[1].Feet.y>25.9f&&!RelayCaught,"retry at the roof");
                 yield return Pair(HighPad,HighPad+V.right*.6f,1.75f);
                 yield return new WaitForSeconds(.3f);
@@ -553,12 +776,7 @@ namespace TwoSantas.Game
                 yield return new WaitForSeconds(.57f);
                 yield return PressView("locked");
             }
-            focus=0;
-            yield return Walk(0,Gate-V.right*1.69f,3.2f);
-            yield return Walk(0,Gate+V.right*3,1.66f);
-            Debug.Log($"City gate {actors[0].Feet} {opening} {Stage}");
-            VerifyCity(Stage==GateStage&&GatePassed,"narrow gate");
-            if(check)yield return Snap("gate");
+            yield return CrossParkGate(check);
             yield return Look(63,1,.35f);
             var mate=StartCoroutine(Walk(1,new V(15,0,7.03f),2.8f));
             yield return Walk(0,new V(21.45f,0,7.96f),2.5f);
@@ -572,8 +790,9 @@ namespace TwoSantas.Game
             yield return Walk(0,Burrow+new V(-.65f,0,2.52f),3.25f);
             yield return mate;
             yield return Look(179,0,.4f);
-            yield return Walk(1,Burrow+new V(-.65f,0,-2.52f),2.36f);
-            yield return new WaitForSeconds(.22f);
+            yield return Walk(1,Burrow+new V(-.42f,0,-2.24f),2.5f);
+            float pavingDeadline=Time.time+.65f;
+            while(!OnRim(1)&&Time.time<pavingDeadline)yield return null;
             VerifyCity(CookieCount==2,"fountain approach cookie");
             yield return TraverseBurrow(check,false);
             yield return Look(4,1,.34f);

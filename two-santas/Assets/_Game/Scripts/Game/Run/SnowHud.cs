@@ -156,7 +156,7 @@ namespace TwoSantas.Game
                 else
                 {
                     CityHud(w,h,invite);
-                    if(!Cutscene)LinkHud(w,invite);
+                    if(!Cutscene&&(!won||invite))LinkHud(w,invite);
                     FinishCityHud(w,h);
                 }
                 GUI.matrix=Matrix4x4.identity;

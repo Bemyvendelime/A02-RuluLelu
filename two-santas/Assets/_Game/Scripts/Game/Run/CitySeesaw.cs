@@ -43,7 +43,7 @@ namespace TwoSantas.Game
             for(int i=0;i<2;i++)guideUntil[i]=0;
             PresentSpan(Stage>=HotBridge?1:0);
             bool show=Stage==HotBridge||Stage==SeesawStage;
-            PoseSeesaw(sawAngle,false,false,false,show);
+            PoseSeesaw(sawAngle,false,false,show);
         }
 
         float PlankY(float z)=>.73f-(z-PivotZ)*Mathf.Tan(sawAngle*Mathf.Deg2Rad);
@@ -97,7 +97,7 @@ namespace TwoSantas.Game
         {
             float before=sawAngle;
             sawAngle=angle;
-            PoseSeesaw(sawAngle,passenger>=0,hammer>=0,latched,true);
+            PoseSeesaw(sawAngle,passenger>=0,hammer>=0,true);
             if(Mathf.Approximately(before,angle))return;
             for(int i=0;i<2;i++)
             {
@@ -136,7 +136,7 @@ namespace TwoSantas.Game
             StepCrane();
             if(latched)
             {
-                PoseSeesaw(sawAngle,false,false,true,true);
+                PoseSeesaw(sawAngle,false,false,true);
                 if(!JoinedRoad||!OnFarSide(0)||!OnFarSide(1))return;
                 SolveGift();
                 Announce("둘이 다시 만났다  ·  다리 끝 선물이 열렸다");
@@ -177,7 +177,7 @@ namespace TwoSantas.Game
             if(JoinedRoad)return (OnBridge(1,11.6f,1.8f),"건너편 합류");
             if(craneDriver==i)return (OnBridge(0,5),"");
             if(latched||OnFarSide(i))return (OnBridge(SawLane,RescueZ,1.6f),"크레인 조종대");
-            if(p.z>0||i==passenger)return (OnBridge(SawLane,RescueZ,1.6f),"깃털 발판");
+            if(p.z>0||i==passenger)return (OnBridge(SawLane,RescueZ,1.6f),"크레인 발판");
             if(passenger==1-i||Kg(i)>Kg(1-i))
                 return p.y>3.5f?(OnBridge(SawLane,HammerZ,1.5f),"시소 쇠판"):
                     (OnBridge(SawLane,-8.45f,5.2f),"아치 정비로");

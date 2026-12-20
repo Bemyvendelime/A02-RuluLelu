@@ -28,6 +28,26 @@ namespace TwoSantas.Game
             VerifyCity(Stage==SeesawStage&&!latched&&passenger<0&&Kg(0)==150,"seesaw retry");
         }
 
+        // Use the actual throw and catch on both legs of the bridge puzzle.
+        IEnumerator BridgeHandOff(int sender,int expectedReceiverKg)
+        {
+            int receiver=1-sender;
+            focus=sender;
+            V toFriend=actors[receiver].Feet-actors[sender].Feet;
+            yaw[sender]=Mathf.Atan2(toFriend.x,toFriend.z)*Mathf.Rad2Deg;
+            pitch[sender]=0;
+            demo[sender].Share=true;
+            yield return null;
+            demo[sender]=default;
+            VerifyCity(ThrowPending&&PendingKg(sender)==20&&Kg(receiver)==expectedReceiverKg-20,
+                "bridge weight stays in flight until caught");
+            float deadline=Time.time+3.6f;
+            while(ThrowPending&&Time.time<deadline)yield return null;
+            yield return new WaitForSeconds(.24f);
+            VerifyCity(!ThrowPending&&Kg(receiver)==expectedReceiverKg&&Kg(sender)==230-expectedReceiverKg,
+                $"bridge transfer to player {receiver} reaches {expectedReceiverKg} kg");
+        }
+
         // Drive the crane through the normal input path, including off-centre
         // drops and leaving the controls with the first panel suspended.
         IEnumerator CraneRun(int who,bool check)
@@ -52,6 +72,30 @@ namespace TwoSantas.Game
                 yield return new WaitForSeconds(.28f);
             }
             bool Floor(int k)=>Physics.Raycast(OnBridge(0,Socket(k).z,.4f),V.down,.63f,1,QueryTriggerInteraction.Ignore);
+
+            // The seesaw's light passenger cannot take the controls until the
+            // partner has sent two pieces of clay across the open water.
+            yaw[who]=135;
+            pitch[who]=19;
+            V parked=magnet;
+            for(int kg=80;kg<=100;kg+=20)
+            {
+                focus=who;
+                VerifyCity(Kg(who)==kg&&NearConsole(BridgeFeet(who))&&Standing(who),
+                    $"{kg} kg rider is standing at the controls");
+                yield return Use();
+                VerifyCity(craneDriver<0&&Standing(who)&&!cams[0].orthographic&&magnet==parked&&
+                    !carrying&&lockedPanels==0,$"{kg} kg cannot drive or move the crane");
+                if(check&&kg==80)yield return Snap("crane-light");
+                yield return BridgeHandOff(1-who,kg+20);
+            }
+            focus=who;
+            VerifyCity(Kg(who)==120&&craneDriver<0&&magnet==parked,"receiving enough clay still requires Space");
+            if(check)
+            {
+                yield return new WaitForSeconds(1.5f);
+                yield return Snap("crane-ready");
+            }
             yield return Use();
             VerifyCity(craneDriver==who&&!Floor(0)&&!Floor(1),"crane engagement leaves two open bays");
             if(check)yield return Snap("crane-start");
@@ -162,6 +206,7 @@ namespace TwoSantas.Game
             yield return Walk(light,Point(-1.6f,11.3f),1.6f);
             yield return new WaitForSeconds(.36f);
             VerifyCity(!JoinedRoad&&!OnRoad(4.5f),"arrival alone cannot restore the road");
+            if(check)yield return Snap("crane-arrival");
             yield return CraneRun(light,check);
             Trace("deck");
             VerifyCity(Stage==SeesawStage&&OnRoad(4.5f)&&!GiftReady,"two sections restore the road before reunion");
@@ -173,8 +218,13 @@ namespace TwoSantas.Game
             yield return Walk(heavy,Point(1,12.4f),4.5f);
             yield return new WaitForSeconds(.4f);
             Trace("together");
-            VerifyCity(Stage==SeesawStage&&OnRoad(4.5f)&&Kg(heavy)==150&&Kg(light)==80&&GiftReady&&GiftCount==4,
+            VerifyCity(Stage==SeesawStage&&OnRoad(4.5f)&&Kg(heavy)==110&&Kg(light)==120&&GiftReady&&GiftCount==4,
                 "both across unlock the bridge gift without turning players around");
+            // Return the borrowed clay before the downhill brake and wall.
+            yield return BridgeHandOff(light,130);
+            yield return BridgeHandOff(light,150);
+            focus=heavy;
+            VerifyCity(JoinedRoad&&GiftReady&&Kg(heavy)==150&&Kg(light)==80,"return clay on the repaired bridge");
             if(check)yield return Snap("turn-gift");
             yield return Walk(heavy,GiftSpot(SeesawStage),1.8f);
             yield return new WaitForSeconds(.27f);

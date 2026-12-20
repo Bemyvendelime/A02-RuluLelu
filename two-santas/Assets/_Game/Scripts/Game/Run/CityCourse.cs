@@ -12,10 +12,11 @@ namespace TwoSantas.Game
             "두 지붕 사이","전화 부스 위로","해안 검문소","폭염 속 대교","끊어진 대교","돌아온 저울"
         };
         int CityStageCount=>Districts.Length;
-        string CityTitle=>Districts[Stage];
+        string CityTitle=>Returning?"우주선 복귀":Districts[Stage];
         readonly string[] cityNotes=new string[2];
         readonly float[] noteEnd=new float[2],bouncedUntil=new float[2];
-        readonly bool[] entering=new bool[2],onBridge=new bool[2];
+        readonly bool[] onBridge=new bool[2];
+        readonly V[] previousAtGate=new V[2];
         float lastImpact;
         int operatorId=-1;
 
@@ -56,7 +57,8 @@ namespace TwoSantas.Game
             for(int i=0;i<2;i++)
             {
                 noteEnd[i]=bouncedUntil[i]=0;
-                entering[i]=onBridge[i]=false;
+                onBridge[i]=false;
+                previousAtGate[i]=V.zero;
             }
             if(Stage!=Descent)RoadOpen=false;
             if(Stage!=Inspection)Caller=-1;
@@ -75,6 +77,13 @@ namespace TwoSantas.Game
         bool pressHeld;
         bool ParkLatched=>GatePassed||Stage==GateStage&&pressHeld;
         bool GatePassed=>Stage>GateStage||Stage==GateStage&&GiftReady;
+        const float GateMinimum=2*MassPool.StartKg-MassPool.MaximumKg;
+        // A thrown piece leaves the sender immediately. Only the weight actually
+        // received on the tread plate can pull the final pair of teeth apart.
+        bool GateClearance=>pressHeld&&operatorId>=0&&!ThrowPending&&
+            Kg(operatorId)==MassPool.MaximumKg&&Kg(1-operatorId)==GateMinimum;
+        float GateOpening=>GatePassed?3.86f:!ParkLatched||operatorId<0?0:
+            GateClearance?Gap:Kg(operatorId)>=MassPool.MaximumKg-MassPool.ThrowKg?SecondGap:FirstGap;
         int Caller=-1;
         int BrakeRider=-1;
         bool BrakeHeld=>RoadOpen||BrakeRider>=0&&Kg(BrakeRider)<=100;
@@ -88,14 +97,26 @@ namespace TwoSantas.Game
             if(!pressHeld||GatePassed)return;
             pressHeld=false;
             music.PlayOneShot(thump,.46f);
-            // Release a boot in the gap before the leaves close. A partial
-            // crossing can only be retried from the entrance.
+            for(int i=0;i<2;i++)ClearClosingGate(i);
+        }
+        void ClearClosingGate(int i)
+        {
+            V p=actors[i].Feet-Gate;
+            if(Mathf.Abs(p.x)<.55f&&Mathf.Abs(p.z)<.85f&&p.y<3.24f)
+                actors[i].Teleport(Gate-V.right*.91f+V.up*.06f);
+        }
+        void TrackGateCrossings()
+        {
+            // Sample the physics step that just ended before the plate can rise
+            // or move the leaves. A diagonal jump can miss a point-sized exit test.
             for(int i=0;i<2;i++)
             {
-                entering[i]=false;
-                V p=actors[i].Feet-Gate;
-                if(Mathf.Abs(p.x)<.67f&&Mathf.Abs(p.z)<.85f&&p.y<2.85f)
-                    actors[i].Teleport(Gate-V.right*.91f+V.up*.06f);
+                V from=previousAtGate[i],to=actors[i].Feet-Gate;
+                previousAtGate[i]=to;
+                if(from.x>0||to.x<=0||opening<=SecondGap||!GateClearance||i==operatorId)continue;
+                V atPlane=V.Lerp(from,to,-from.x/(to.x-from.x));
+                // Latch immediately, even if the partner steps off in this same physics tick.
+                if(Mathf.Abs(atPlane.z)<opening*.5f&&atPlane.y<3.24f)SolveGift();
             }
         }
         float LastMissTime {get;set;}=-10;
@@ -119,6 +140,7 @@ namespace TwoSantas.Game
         }
         void StepCity()
         {
+            if(Returning){if(Playing)StepReturn();return;}
             for(int i=0;i<2;i++)
             {
                 var scale=Scale(i);
@@ -126,6 +148,7 @@ namespace TwoSantas.Game
                 meters[i].Set(owner<0?0:Kg(owner),false,false);
             }
             StepHoists();
+            if(Stage==GateStage&&!GatePassed)TrackGateCrossings();
             StepPress();
             WeighTeam();
             SetFixtures(false);
@@ -169,33 +192,20 @@ namespace TwoSantas.Game
         void PassGate(int i,V feet)
         {
             float x=feet.x-Gate.x,z=feet.z-Gate.z;
-            if(Mathf.Abs(z)>1.15f||Mathf.Abs(x)>1.9f||feet.y>.66f)
+            if(!GateClearance||i==operatorId)
             {
-                entering[i]=false;
+                // New throws can retract the gate with a player still between its leaves.
+                if(opening>SecondGap)ClearClosingGate(i);
                 return;
             }
             var santa=actors[i];
-            if(Kg(i)>80)
-            {
-                if(Mathf.Abs(x)<.45f && Mathf.Abs(z)<.52f)
-                {
-                    // A pickup or punch can enlarge a capsule before the leaves finish opening.
-                    santa.Teleport(Gate+V.right*(x<=0?-.99f:.99f)+V.up*.05f);
-                    CityNotice(i,"몸이 커져서 문 밖으로 나왔어요");
-                }
-                entering[i]=false;
-                return;
-            }
-            if(x<-.4f)entering[i]=true;
             // Guide the last few centimetres without moving anyone through the gate.
-            if(entering[i] && x<0 && Mathf.Abs(z)<.61f && santa.FixedInput.Move.x>.28f)
+            if(x> -1.9f&&x<0&&Mathf.Abs(z)<.61f&&feet.y<Gate.y+3.24f&&santa.FixedInput.Move.x>.28f)
             {
                 V current=santa.Body.position;
                 current.z=Mathf.MoveTowards(current.z,Gate.z,.095f);
                 santa.Body.position=current;
             }
-            if(entering[i]&&x>.56f&&Mathf.Abs(z)<.77f)
-                SolveGift();
         }
 
         // Called on an actual contact with one of the original roadworks signs.
@@ -233,9 +243,10 @@ namespace TwoSantas.Game
             if(Stage!=Inspection||CookieCount==CookieTotal)return -1;
             int target=-1;
             float nearest=float.PositiveInfinity;
-            for(int k=0;k<CookieTotal;k++)
+            // At the checkpoint recommend a street pickup, even if the spare was skipped.
+            for(int k=0;k<map.FoodCount;k++)
             {
-                if(!map.HasFood(k))continue;
+                if(!map.HasFood(k)||k==RoofCookie)continue;
                 float d=Distance(actors[i].Feet,map.FoodAt(k));
                 if(d<nearest){nearest=d;target=k;}
             }
@@ -250,6 +261,7 @@ namespace TwoSantas.Game
 
         V CityTarget(int i)
         {
+            if(Returning)return HomeTarget(i);
             if(ToExit(i))return NorthExit+V.up*1.8f;
             if(Stage==RelayStage&&!GiftReady)return RoofTarget(i)+V.up*1.62f;
             if(Stage==0)return actors[1-i].Feet+V.up*1.82f;
@@ -272,6 +284,7 @@ namespace TwoSantas.Game
         }
         string CityLabel(int i)
         {
+            if(Returning)return HomeLabel(i);
             if(ToExit(i))return "공원 북문";
             if(Stage==RelayStage&&!GiftReady)return RoofLabel(i);
             if(Stage==0||Stage==FountainStage)return "";
@@ -293,13 +306,17 @@ namespace TwoSantas.Game
         }
         string CityHint(int i)
         {
+            if(Returning)return HomeHint(i);
+            if(Stage==0&&!started)return Mission;
             if(Stage==FountainStage||Stage==PitStage)return BurrowHint(i);
             if(GiftReady)return "찰칵!  자물쇠가 풀렸다";
             return Stage switch
             {
                 0=>ThrowPending?"바늘 하나만 움직였다":Kg(0)==Kg(1)?"두 바늘이 같은 곳을 가리킨다":"두 저울 사이를 오가는 건 뭘까?",
                 1=>"철판 아래서 용수철 소리가 난다",
-                GateStage=>ParkLatched?"문이 조금 열린 채 멈췄다":"발을 떼자 문이 다시 닫혔다",
+                GateStage=>!ParkLatched?"발을 떼자 문이 다시 닫혔다":
+                    GateClearance?"작은 발자국 끝에 초록불이 켜졌다":
+                    opening>=SecondGap?"한 번 더 벌어질 틈이 보인다":"철판이 무거워질수록 문틈이 벌어진다",
                 RelayStage=>RoofHint(i),
                 PhoneStage=>"바닥에 누군가의 흔적이 남아 있다",
                 Inspection=>CookieCount<CookieTotal?"둥근 홈 몇 개가 비어 있다":
