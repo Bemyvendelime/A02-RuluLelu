@@ -1,0 +1,11 @@
+{
+    "name": "TwoSantas.Editor",
+    "rootNamespace": "TwoSantas.EditorTools",
+    "includePlatforms": ["Editor"],
+    "references": [
+        "TwoSantas.Core",
+        "TwoSantas.Game",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ]
+}
