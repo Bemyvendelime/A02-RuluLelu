@@ -25,6 +25,8 @@ namespace TwoSantas.Game
         [Range(2.2f, 8)] public float ceiling = 8;
         [Range(0, 2)] public float impact = 1;
 
+        public PhysicsTuning Copy() => (PhysicsTuning)MemberwiseClone();
+
         public float Radius(int mass) => Mathf.Min(MassStats.Height / 2, MassStats.For(mass).Radius * size);
 
         public static void Apply(PhysicsTuning next)
@@ -38,7 +40,12 @@ namespace TwoSantas.Game
                 if (float.IsNaN(value) || value < range.min || value > range.max)
                     throw new ArgumentOutOfRangeException(field.Name);
             }
+            SetWorld(next);
             Current = next;
+        }
+
+        private static void SetWorld(PhysicsTuning next)
+        {
             Physics.gravity = Vector3.down * next.gravity;
             Time.timeScale = next.speed;
         }

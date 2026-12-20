@@ -22,6 +22,8 @@ namespace TwoSantas.Game
         public Vector3 Center => Body.position;
         public Vector3 Facing { get; private set; } = Vector3.right;
         public InputFrame FixedInput { get; private set; }
+        internal Santa Partner { get; private set; }
+        internal SantaPunch Punch { get; private set; }
         public event Action<SantaState> StateChanged;
 
         private ISantaInput input;
@@ -29,7 +31,7 @@ namespace TwoSantas.Game
         private SantaMotor motor;
         private PhysicsMaterial material;
 
-        public static Santa Create(SantaId id, MassPool pool, ISantaInput input, Vector3 feet)
+        public static Santa Create(SantaId id, MassPool pool, ISantaInput input, Vector3 feet, bool faceLeft = false)
         {
             var go = new GameObject(id + " Santa");
             go.SetActive(false);
@@ -38,6 +40,7 @@ namespace TwoSantas.Game
             santa.Id = id;
             santa.Pool = pool;
             santa.input = input;
+            santa.Facing = faceLeft ? Vector3.left : Vector3.right;
             santa.Capsule = go.AddComponent<CapsuleCollider>();
             santa.Capsule.height = MassStats.Height;
             santa.Capsule.radius = PhysicsTuning.Current.Radius(santa.Mass);
@@ -50,9 +53,12 @@ namespace TwoSantas.Game
             santa.Capsule.sharedMaterial = santa.material;
             santa.Body = go.AddComponent<Rigidbody>();
             santa.Body.mass = 1;
+            // 짧은 경직 중에 강하게 밀리는 설정에서도 벽을 건너뛰지 않게 한다.
+            santa.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             santa.Body.freezeRotation = true;
             santa.Body.useGravity = santa.Mass != 0;
             santa.motor = go.AddComponent<SantaMotor>();
+            santa.Punch = go.AddComponent<SantaPunch>();
 
             go.SetActive(true);
             return santa;
@@ -63,12 +69,18 @@ namespace TwoSantas.Game
             // 같은 방의 두 산타만 서로 통과할 수 있게 한다.
             foreach (var other in Active)
                 if (other.Pool == Pool)
+                {
+                    Partner = other;
+                    other.Partner = this;
                     Physics.IgnoreCollision(Capsule, other.Capsule);
+                }
             Active.Add(this);
         }
 
         private void OnDisable()
         {
+            if (Partner) Partner.Partner = null;
+            Partner = null;
             Active.Remove(this);
             pending = FixedInput = default;
         }
@@ -92,6 +104,7 @@ namespace TwoSantas.Game
             FixedInput = pending;
             pending.Jump = pending.Punch = pending.Grab = false;
             Body.useGravity = !Body.isKinematic && Mass != 0;
+            Punch.AdvanceRagdoll();
             motor.Resize(this);
             if (State != SantaState.Normal) return;
 

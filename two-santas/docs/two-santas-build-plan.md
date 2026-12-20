@@ -8,6 +8,13 @@
 
 **Tech Stack:** Unity 6.3 LTS, C#, URP, Input System, Unity Test Framework. 외부 에셋 없음.
 
+## 첫 시제품 진행 기록
+
+- 작업 1~4를 구현하고 사용자 요청에 따라 [물리 실험실](../README.md)을 추가했다. 두 사람이 직접 확인하는 첫 단계에서 대기한다.
+- 실험실에서만 설명과 슬라이더를 노출한다. 게임의 시작 수치는 아래 표를 따른다. 연습장에서는 두 산타가 좁은 공간에서 서로 지나갈 수 있다.
+- 브라우저 테스트 13개와 Mono에서 실행한 C# 테스트 50개가 통과했다. C# 컴파일에는 이 Mac에 설치된 Unity 6.7 참조 어셈블리를 사용했다. 프로젝트 목표 버전은 6.3 LTS다.
+- Unity 에디터 라이선스가 없어 ProjectSetup 실행, Unity Test Runner의 EditMode와 PlayMode 및 실제 플레이 검증은 비워 두었다. 단계별 커밋은 로컬 검증 기준으로 기록했다.
+
 ## 목차
 
 1. 시작 전에 사람이 할 일
@@ -526,7 +533,7 @@ public static class LowPolyMesh { public static Mesh Sphere(); public static Mes
 public sealed class SantaVisual : MonoBehaviour { public void Bind(Santa santa); }
 ```
 
-- [ ] `PunchTargeting` 테스트를 쓴다.
+- [x] `PunchTargeting` 테스트를 쓴다.
 
 ```csharp
 static readonly Vector3 O = Vector3.zero, R = Vector3.right;
@@ -537,7 +544,7 @@ static readonly Vector3 O = Vector3.zero, R = Vector3.right;
 [Test] public void Hits_StuckBehindWithinLongRange() => Assert.IsTrue(PunchTargeting.CanHit(O, R, new Vector3(-2f, -1f, 0), true));
 ```
 
-- [ ] PlayMode 테스트를 쓴다.
+- [x] PlayMode 테스트를 쓴다.
 
 | 테스트 | 조건 | 통과 기준 |
 |---|---|---|
@@ -548,9 +555,9 @@ static readonly Vector3 O = Vector3.zero, R = Vector3.right;
 | `PunchingZero_PushesOnly` | 6:0, 천장 2.2에서 초록을 때림 | 6:0 유지, 초록 `Ragdoll` |
 
 - [ ] `EDIT(PunchTargeting)`과 `PLAY(SantaPunchTests)` → FAIL 확인.
-- [ ] 구현한다. 같은 프레임의 펀치는 모두 대상을 정한 뒤 한꺼번에 처리하고, 질량이 넘어가는지는 그 프레임이 시작될 때 맞는 쪽의 질량이 1 이상인지로 정한다. 밀림은 수평 속도 1.25로 0.4초 준다.
-- [ ] `SantaVisual`을 만든다. 공 모양 몸통, 짧은 팔다리, 흔들리는 모자를 붙인다. 빨강은 둥근 방울 모자, 초록은 별 모자다. 몸통 너비는 캡슐 반지름을 따라간다. 맞으면 0.1초 납작해졌다가 돌아온다.
-- [ ] `GameRoot`가 폭 10, 천장 8의 빈 방과 두 산타, 카메라를 만들게 한다.
+- [x] 구현한다. 같은 프레임의 펀치는 모두 대상을 정한 뒤 한꺼번에 처리하고, 질량이 넘어가는지는 그 프레임이 시작될 때 맞는 쪽의 질량이 1 이상인지로 정한다. 밀림은 수평 속도 1.25로 0.4초 준다.
+- [x] `SantaVisual`을 만든다. 공 모양 몸통, 짧은 팔다리, 흔들리는 모자를 붙인다. 빨강은 둥근 방울 모자, 초록은 별 모자다. 몸통 너비는 캡슐 반지름을 따라간다. 맞으면 0.1초 납작해졌다가 돌아온다.
+- [x] `GameRoot`가 폭 10, 천장 8의 빈 방과 두 산타, 카메라를 만들게 한다.
 - [ ] 두 테스트 → PASS. 커밋: `feat: 펀치 시제품`
 - [ ] **사람 확인 1로 간다. 통과하기 전에는 작업 5를 시작하지 않는다.**
 
