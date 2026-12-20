@@ -93,7 +93,13 @@ namespace TwoSantas.Game
             cams[0].gameObject.AddComponent<AudioListener>();
             NewRun();
             var args=Environment.GetCommandLineArgs();
-            if(IslandCity&&Array.IndexOf(args,"-seesaw")>=0)StartAtSeesaw();
+            if(IslandCity&&Array.IndexOf(args,"-seesaw")>=0)
+            {
+                // Flush parenting of newly created rigidbodies before the first
+                // checkpoint warp. Otherwise the crossing wins on physics tick one.
+                Physics.SyncTransforms();
+                StartAtSeesaw();
+            }
             if(IslandCity&&(OpeningMenu.TakeStageShortcut()||Array.IndexOf(args,"-stageMenu")>=0))OpenStageMenu();
             bool survival=Array.IndexOf(args,"-santaSurvival")>=0;
             if(survival||Array.IndexOf(args,"-santaCapture")>=0)
@@ -216,6 +222,7 @@ namespace TwoSantas.Game
                 BuildCondenser();
                 BuildBrake();
                 BuildSeesawArt();
+                BuildCrane();
                 BuildWreckage();
                 BuildBridgeEffects();
                 BuildSignal();
@@ -426,6 +433,11 @@ namespace TwoSantas.Game
                     }
                 }
                 if(tour)f=demo[i];
+                if(IslandCity&&Playing&&Stage==CityRoute.SeesawStage&&ReadCrane(i,f))
+                {
+                    controls[i].next=default;
+                    continue;
+                }
                 var heading=Quaternion.Euler(0,yaw[i],0);
                 V d=heading*new V(f.Move.x,0,f.Move.y);
                 f.Move=new Vector2(d.x,d.z);
@@ -500,6 +512,12 @@ namespace TwoSantas.Game
         static readonly V ShoulderOffset=new V(.86f,0,-3.05f);
         void Follow(Camera view,int who)
         {
+            if(IslandCity&&who==craneDriver)
+            {
+                CraneView(view);
+                return;
+            }
+            if(view.orthographic)view.orthographic=false;
             float tilt=pitch[who]+11f*Mathf.Cos(pitch[who]*Mathf.Deg2Rad);
             var rotation=Quaternion.Euler(tilt,yaw[who],0);
             float kick=shake*.32f*Mathf.Sin(Time.time*95);
@@ -554,6 +572,7 @@ namespace TwoSantas.Game
             if(tap)Destroy(tap); if(ring)Destroy(ring); if(thump)Destroy(thump);
             if(alarm)Destroy(alarm); if(fall)Destroy(fall);
             if(bellySpring)Destroy(bellySpring);
+            if(gearMotor)Destroy(gearMotor.clip);
             if(collapseAudio)Destroy(collapseAudio);
             if(splashAudio)Destroy(splashAudio);
             if(steelSpring)Destroy(steelSpring);

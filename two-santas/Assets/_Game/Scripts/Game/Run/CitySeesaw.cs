@@ -17,11 +17,10 @@ namespace TwoSantas.Game
             return new V(V.Dot(d,Across),d.y,V.Dot(d,Forward));
         }
 
-        float sawAngle,strokeTime,launchSpeed,slideProgress;
+        float sawAngle,strokeTime,launchSpeed;
         int passenger=-1,hammer=-1;
         bool latched;
         readonly float[] guideUntil=new float[2];
-        bool JoinedRoad=>slideProgress>=1;
         bool OnFarSide(int i)
         {
             V p=BridgeFeet(i);
@@ -40,9 +39,9 @@ namespace TwoSantas.Game
             strokeTime=0;
             passenger=hammer=-1;
             latched=Stage>=Descent;
-            slideProgress=latched?1:0;
+            ResetCrane(latched);
             for(int i=0;i<2;i++)guideUntil[i]=0;
-            PresentSpan(Stage>=HotBridge?1:0,slideProgress);
+            PresentSpan(Stage>=HotBridge?1:0);
             bool show=Stage==HotBridge||Stage==SeesawStage;
             PoseSeesaw(sawAngle,false,false,false,show);
         }
@@ -134,27 +133,9 @@ namespace TwoSantas.Game
 
         void StepSeesaw()
         {
-            for(int i=0;i<2;i++)
-            {
-                V p=BridgeFeet(i);
-                if(!latched&&Distance(p,new V(SawLane,0,RescueZ))<=1.5f&&p.y>=-.1f&&p.y<.2f&&Standing(i))
-                {
-                    latched=true;
-                    PlayPress(boltSound,.94f);
-                    Announce("깃털 발판이 내려갔다  ·  다리가 연결된다");
-                }
-            }
+            StepCrane();
             if(latched)
             {
-                if(!JoinedRoad)
-                {
-                    slideProgress=Mathf.MoveTowards(slideProgress,1,Time.fixedDeltaTime);
-                    PresentSpan(1,Mathf.SmoothStep(0,1,slideProgress));
-                    if(JoinedRoad)
-                    {
-                        music.PlayOneShot(thump,.93f);
-                    }
-                }
                 PoseSeesaw(sawAngle,false,false,true,true);
                 if(!JoinedRoad||!OnFarSide(0)||!OnFarSide(1))return;
                 SolveGift();
@@ -193,7 +174,9 @@ namespace TwoSantas.Game
         (V point,string label) SawTarget(int i)
         {
             V p=BridgeFeet(i);
-            if(latched)return (OnBridge(1,11.6f,1.8f),JoinedRoad?"건너편 합류":"비상 교량");
+            if(JoinedRoad)return (OnBridge(1,11.6f,1.8f),"건너편 합류");
+            if(craneDriver==i)return (OnBridge(0,5),"");
+            if(latched||OnFarSide(i))return (OnBridge(SawLane,RescueZ,1.6f),"크레인 조종대");
             if(p.z>0||i==passenger)return (OnBridge(SawLane,RescueZ,1.6f),"깃털 발판");
             if(passenger==1-i||Kg(i)>Kg(1-i))
                 return p.y>3.5f?(OnBridge(SawLane,HammerZ,1.5f),"시소 쇠판"):
@@ -202,8 +185,8 @@ namespace TwoSantas.Game
             return (OnBridge(SawLane,FeatherZ,1.35f),"시소 끝");
         }
 
-        string SawHint(int i)=>latched?"다리가 이어지면 건너편에서 만나자":
-            OnFarSide(i)?"시소에 있던 깃털 문양이다":
+        string SawHint(int i)=>JoinedRoad?"두 칸이 이어졌다  ·  건너편에서 만나자":
+            latched||OnFarSide(i)?CraneHint(i):
             passenger>=0?"높은 곳에서 떨어질수록 더 멀리 튕긴다":
             "시소 끝에 발자국이 새겨져 있다";
     }

@@ -11,7 +11,7 @@ namespace TwoSantas.Game
             "횡단보도 · 체중 나누기","공원 입구 · 쇠 발판","철문 통과",
             "분수대 · 높이 눈금","공원 벤치 · 저울","두 지붕 사이",
             "전화 부스 · 배 점프","해안 검문소","폭염 속 대교",
-            "무너진 다리 · 시소","내리막 · 마지막 저울"
+            "시소와 크레인","내리막 · 마지막 저울"
         };
         bool stageMenu,menuHadLock;
         float menuRate;
@@ -60,6 +60,8 @@ namespace TwoSantas.Game
             if(stageMenu||Cutscene)return;
             stageChoice=Stage;
             stageMenu=true;
+            craneInput=default;
+            if(gearMotor)gearMotor.Stop();
             menuRate=Time.timeScale;
             Time.timeScale=0;
             menuHadLock=Cursor.lockState==CursorLockMode.Locked;

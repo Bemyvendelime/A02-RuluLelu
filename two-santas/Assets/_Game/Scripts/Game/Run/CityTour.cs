@@ -115,6 +115,8 @@ namespace TwoSantas.Game
             if(check)yield return Snap("break");
 
             focus=light;
+            yield return Walk(light,OnBridge(1,9.65f),1.2f);
+            yield return Walk(light,OnBridge(1,-2),3.6f);
             yield return Pair(BalancePad(0),BalancePad(1),17);
             focus=heavy;
             yield return new WaitForSeconds(.45f);

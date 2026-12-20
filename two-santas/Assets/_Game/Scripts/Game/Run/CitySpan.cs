@@ -14,7 +14,7 @@ namespace TwoSantas.Game
     {
         internal const string SpanName="Breakaway bridge deck";
         internal const float SpanLength=9f;
-        Transform fallingSpan,rescueDeck,fractureFaces;
+        Transform fallingSpan,fractureFaces;
         // Opposing teeth share the same X knots. The sum of their depths
         // never exceeds one metre, including on the sloped segments.
         internal static readonly float[] FractureX={
@@ -76,7 +76,6 @@ namespace TwoSantas.Game
             rail.Install(this,fractureFaces,"Railing",new Color32(154,56,41,255));
         }
         MeshCollider spanFloor;
-        BoxCollider rescueFloor;
 
         void BuildSpan()
         {
@@ -88,29 +87,10 @@ namespace TwoSantas.Game
             spanFloor=fallingSpan.GetComponent<MeshCollider>();
             BuildFractures();
 
-            // The spare deck slides out of a cassette under the far lip, then
-            // lifts flush with the asphalt so the downhill roll has no step.
-            rescueDeck=Fixture("Emergency bridge",Breach+Forward*SpanLength);
-            rescueDeck.rotation=fractureFaces.rotation;
-            rescueFloor=rescueDeck.gameObject.AddComponent<BoxCollider>();
-            Bar(rescueDeck,Iron,new V(0,-.23f,0),new V(9.86f,.42f,SpanLength));
-            Bar(rescueDeck,Gunmetal,new V(0,-.035f,0),new V(8.84f,.07f,SpanLength));
-            for(int i=-4;i<=4;i++)
-                Bar(rescueDeck,Steel,new V(0,.001f,i),new V(8.8f,.008f,.037f));
-            for(int side=-1;side<=1;side+=2)
-            {
-                float x=side*4.13f;
-                Bar(rescueDeck,Brass,new V(x,-.018f,0),new V(.53f,.054f,SpanLength));
-                Bar(rescueDeck,Steel,new V(side*4.66f,-.035f,0),new V(.53f,.07f,SpanLength));
-                for(int i=-5;i<=5;i++)
-                    Bar(rescueDeck,Iron,new V(x,.012f,i*.78f),new V(.54f,.012f,.31f))
-                        .localRotation=Quaternion.Euler(0,side*24,0);
-                Bar(rescueDeck,Enamel,new V(side*.17f,.007f,0),new V(.12f,.01f,SpanLength));
-            }
-            SetSpan(0,0);
+            SetSpan(0);
         }
 
-        void SetSpan(float fall,float extend)
+        void SetSpan(float fall)
         {
             fall=Mathf.Clamp01(fall);
             fractureFaces.gameObject.SetActive(fall>0);
@@ -119,13 +99,6 @@ namespace TwoSantas.Game
             float drop=fall*fall;
             fallingSpan.SetPositionAndRotation(Breach+Forward*(SpanLength*.5f)+V.down*(14f*drop),
                 Quaternion.LookRotation(Forward)*Quaternion.Euler(37*drop,0,-12*drop));
-            rescueDeck.gameObject.SetActive(extend>0);
-            if(extend<=0)return;
-            float exposed=SpanLength*Mathf.SmoothStep(0,1,extend/.85f);
-            float rise=Mathf.SmoothStep(0,1,(extend-.85f)/.15f);
-            rescueDeck.position=Breach+Forward*(1.5f*SpanLength-exposed)+V.up*(.022f-.60f*(1-rise));
-            rescueFloor.size=new V(9.86f,.45f,Mathf.Max(.001f,exposed));
-            rescueFloor.center=new V(0,-.225f-.022f*rise,(exposed-SpanLength)*.5f);
         }
     }
 

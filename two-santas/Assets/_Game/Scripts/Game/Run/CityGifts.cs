@@ -11,6 +11,7 @@ namespace TwoSantas.Game
         int LockTotal=>Stage switch
         {
             FountainStage or BenchStage=>2,
+            HotBridge or SeesawStage=>4,
             _=>3
         };
         int LockCount=>GiftReady||won||finalShot?LockTotal:Stage switch
@@ -22,7 +23,7 @@ namespace TwoSantas.Game
             RelayStage=>RelayCharged?2:BothRoofs||RelayCaught?1:0,
             Inspection=>CookieCount==CookieTotal?2:1,
             HotBridge=>0,
-            SeesawStage=>JoinedRoad?2:1,
+            SeesawStage=>1+lockedPanels,
             Descent=>RoadOpen?2:BrakeHeld?1:0,
             _=>0
         };
@@ -193,7 +194,7 @@ namespace TwoSantas.Game
             {
                 if(before<.85f&&ShotTime>=.85f)music.PlayOneShot(collapseAudio,.83f);
                 if(before<1.83f&&ShotTime>=1.83f)music.PlayOneShot(splashAudio,.94f);
-                PresentSpan(Mathf.Clamp01((ShotTime-.85f)/1.45f),0);
+                PresentSpan(Mathf.Clamp01((ShotTime-.85f)/1.45f));
                 FilmCollapse(ShotTime-.85f);
                 PoseSeesaw(10,false,false,false,true);
             }

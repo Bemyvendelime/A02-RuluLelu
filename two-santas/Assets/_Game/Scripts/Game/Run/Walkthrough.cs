@@ -117,6 +117,8 @@ namespace TwoSantas.Game
         IEnumerator Tour()
         {
             yield return new WaitForSeconds(.65f);
+            if(IslandCity&&System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-seesaw")>=0)
+                for(int i=0;i<2;i++)VerifyCity(V.Distance(actors[i].Feet,SpawnAt(i))<.8f,"initial bridge spawn "+i);
             yield return Snap("start");
             if(IslandCity)
             {

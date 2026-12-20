@@ -50,7 +50,7 @@ namespace TwoSantas.Game
                     Tri(Peak(i),Peak(next),p+V.up*(radius*.66f));
                 }
             }
-            public void Install(SnowRun run,Transform parent,string name,Color color)
+            public Renderer Install(SnowRun run,Transform parent,string name,Color color)
             {
                 int[] indices=new int[points.Count];
                 for(int i=0;i<indices.Length;i++)indices[i]=i;
@@ -59,7 +59,7 @@ namespace TwoSantas.Game
                 mesh.SetTriangles(indices,0);
                 mesh.RecalculateNormals();
                 run.dialMeshes.Add(mesh);
-                run.map.Art.Part(parent,name,mesh,color,V.zero,V.one);
+                return run.map.Art.Part(parent,name,mesh,color,V.zero,V.one).GetComponent<Renderer>();
             }
         }
 
@@ -150,14 +150,14 @@ namespace TwoSantas.Game
             bars.Install(this,tornSteel,"Broken ties",new Color32(59,54,51,255));
             rust.Install(this,tornSteel,"Bent rebar",new Color32(153,74,41,255));
             parapet.Install(this,tornSteel,"Snapped rails",new Color32(184,54,38,255));
-            ShowWreckage(0,0);
+            ShowWreckage(0,false);
         }
 
-        void ShowWreckage(float fall,float extend)
+        void ShowWreckage(float fall,bool joined)
         {
             if(!roadScars)return;
             roadScars.gameObject.SetActive(fall>0);
-            tornSteel.gameObject.SetActive(extend<.85f);
+            tornSteel.gameObject.SetActive(!joined);
         }
     }
 }

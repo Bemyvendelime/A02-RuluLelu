@@ -28,6 +28,80 @@ namespace TwoSantas.Game
             VerifyCity(Stage==SeesawStage&&!latched&&passenger<0&&Kg(0)==150,"seesaw retry");
         }
 
+        // Drive the crane through the normal input path, including off-centre
+        // drops and leaving the controls with the first panel suspended.
+        IEnumerator CraneRun(int who,bool check)
+        {
+            IEnumerator Use(bool exit=false)
+            {
+                demo[who]=new InputFrame {Jump=!exit,Grab=exit};
+                yield return null;
+                demo[who]=default;
+                yield return new WaitForSeconds(.12f);
+            }
+            IEnumerator MoveTo(V point)
+            {
+                float deadline=Time.time+5;
+                while(Time.time<deadline&&Distance(magnet,point)>.27f)
+                {
+                    V diff=point-magnet;
+                    demo[who].Move=new Vector2(diff.z,-diff.x).normalized;
+                    yield return null;
+                }
+                demo[who]=default;
+                yield return new WaitForSeconds(.28f);
+            }
+            bool Floor(int k)=>Physics.Raycast(OnBridge(0,Socket(k).z,.4f),V.down,.63f,1,QueryTriggerInteraction.Ignore);
+            yield return Use();
+            VerifyCity(craneDriver==who&&!Floor(0)&&!Floor(1),"crane engagement leaves two open bays");
+            if(check)yield return Snap("crane-start");
+            for(int k=0;k<2;k++)
+            {
+                int bay=selectedStart==SeesawStage?k:1-k; // full route tries the opposite end first
+                if(k==1)yield return MoveTo(Rack(k));
+                yield return Use();
+                yield return new WaitForSeconds(1.35f);
+                VerifyCity(carrying&&hoisting==HoistMotion.Free&&!Floor(bay),"picked up panel "+k);
+                if(k==0&&check)
+                {
+                    yield return Use(true);
+                    VerifyCity(craneDriver<0&&carrying&&!JoinedRoad,"suspended load on exit");
+                    yield return Use();
+                    yield return MoveTo(new V(-1.66f,0,7.5f));
+                    yield return Use();
+                    VerifyCity(craneDriver==who&&carrying&&hoisting==HoistMotion.Free&&!Floor(0)&&!Floor(1),
+                        "missed alignment holds the load");
+                    focus=1-who;
+                    yield return null;
+                    yield return Snap("crane-partner");
+                    yield return CityView("crane-side",OnBridge(16,1.5f,7f),OnBridge(0,6,3.5f));
+                    VerifyCity(!cams[0].orthographic&&carrying&&craneDriver==who,"switching away preserves the load");
+                    focus=who;
+                    yield return null;
+                }
+                if(k==0&&check)
+                {
+                    V suspended=magnet;
+                    OpenStageMenu();
+                    for(int j=0;j<5;j++)yield return null;
+                    VerifyCity(magnet==suspended&&carrying&&craneDriver==who,"menu pauses the crane");
+                    CloseStageMenu(false);
+                }
+                yield return MoveTo(Socket(bay));
+                if(check)yield return Snap("crane-align"+k);
+                yield return Use();
+                yield return new WaitForSeconds(1.55f);
+                Debug.Log($"City crane dock {bay} panel {k} locked {lockedPanels} head {magnet}");
+                VerifyCity(!carrying&&Floor(bay)&&lockedPanels==k+1&&!GiftReady,"locked panel "+k);
+                if(k==0)
+                {
+                    VerifyCity(!Floor(1-bay)&&!JoinedRoad,"one panel leaves an open bay");
+                    if(check)yield return Snap("crane-first");
+                }
+            }
+            VerifyCity(craneDriver<0&&JoinedRoad&&Floor(0)&&Floor(1),"completed deck returns controls");
+        }
+
         // Use the same inputs for either assignment of the two Santa roles.
         IEnumerator TraverseSeesaw(bool check)
         {
@@ -76,7 +150,7 @@ namespace TwoSantas.Game
             float deadline=Time.time+1.6f;
             while(Local(light).z<2&&Time.time<deadline)yield return null;
             Trace("launch");
-            VerifyCity(Local(light).z>=2&&Local(light).y>1.5f&&!OnRoad(4.5f),"airborne rider before deck extension");
+            VerifyCity(Local(light).z>=2&&Local(light).y>1.5f&&!OnRoad(4.5f),"airborne rider over open water");
             if(check)yield return CityView("seesaw-flight",Point(12,-4,7.8f),Point(-1.6f,3,1.6f));
             focus=light;
             yaw[light]=-45;
@@ -86,10 +160,12 @@ namespace TwoSantas.Game
             Trace("landed");
             VerifyCity(Local(light).z>9&&Standing(light),"land across the open span");
             yield return Walk(light,Point(-1.6f,11.3f),1.6f);
-            yield return new WaitForSeconds(1.45f);
+            yield return new WaitForSeconds(.36f);
+            VerifyCity(!JoinedRoad&&!OnRoad(4.5f),"arrival alone cannot restore the road");
+            yield return CraneRun(light,check);
             Trace("deck");
-            VerifyCity(Stage==SeesawStage&&OnRoad(4.5f)&&!GiftReady,"feather restores road before reunion");
-            if(check)yield return CityView("seesaw-deck",Point(6,15,8),Point(0,6,0));
+            VerifyCity(Stage==SeesawStage&&OnRoad(4.5f)&&!GiftReady,"two sections restore the road before reunion");
+            if(check)yield return CityView("seesaw-deck",Point(2.88f,14,5.75f),Point(0,5.6f,0));
 
             focus=heavy;
             pitch[heavy]=10;

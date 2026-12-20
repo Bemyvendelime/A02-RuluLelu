@@ -124,7 +124,7 @@ namespace TwoSantas.Game
 
         void BuildSawPad()
         {
-            var station=ClueRoot(sawRig,"Emergency deck release",V.forward*11.3f);
+            var station=ClueRoot(sawRig,"Crane station",V.forward*11.3f);
             Disk(station,Iron,V.up*.037f,3.1f,.078f).Rotate(90,0,0);
             sawPan=ClueRoot(station,"Feather pan",V.up*.096f);
             var ring=Disk(sawPan,Brass,V.down*.007f,2.93f,.065f);

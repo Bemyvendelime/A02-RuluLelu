@@ -296,8 +296,11 @@ namespace TwoSantas.Game
             if(Playing)
             {
                 HeatBanner(cx);
-                Paint(new Rect(cx-4,cy-4,8,8),Ink);
-                Paint(new Rect(cx-2,cy-2,4,4),Cream);
+                if(craneDriver!=focus)
+                {
+                    Paint(new Rect(cx-4,cy-4,8,8),Ink);
+                    Paint(new Rect(cx-2,cy-2,4,4),Cream);
+                }
                 DrawCityMarkers(w,h,invite);
             }
             // Keep the two local seats fixed. The cream card follows the active player.

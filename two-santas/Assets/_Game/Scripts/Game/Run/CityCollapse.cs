@@ -32,18 +32,16 @@ namespace TwoSantas.Game
             splashAudio=BridgeNoise(true);
         }
 
-        void PresentSpan(float drop,float reach)
+        void PresentSpan(float drop)
         {
-            SetSpan(drop,reach);
-            ShowWreckage(drop,reach);
+            SetSpan(drop);
+            ShowWreckage(drop,JoinedRoad);
+            ShowCrane(drop>0);
             if(!Cutscene)
             {
                 fallingChips.gameObject.SetActive(false);
-                if(reach==0||reach==1)
-                {
-                    sprayAt=-100;
-                    spray.gameObject.SetActive(false);
-                }
+                sprayAt=-100;
+                spray.gameObject.SetActive(false);
             }
         }
 
