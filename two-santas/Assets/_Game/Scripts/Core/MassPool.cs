@@ -26,6 +26,14 @@ namespace TwoSantas.Core
             return true;
         }
 
+        public bool TryShare(SantaId giver)
+        {
+            if (Get(giver) < 5) return false;
+            int red = redMass + (giver == SantaId.Red ? -1 : 1);
+            Set(red, Total - red);
+            return true;
+        }
+
         public void Set(int red, int green)
         {
             if (red < 0 || green < 0 || red != Total - green)

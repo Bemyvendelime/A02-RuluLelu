@@ -44,6 +44,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6debd01cbabb44f58a6838097f237876, type: 3}
   m_Name:
   m_EditorClassIdentifier: TwoSantas.Game::TwoSantas.Game.GameRoot
+  playCourse: 1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

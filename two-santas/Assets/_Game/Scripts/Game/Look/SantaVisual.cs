@@ -12,6 +12,8 @@ namespace TwoSantas.Game
         private readonly Transform[] arms = new Transform[2], boots = new Transform[2];
         private float punchTime = -1, hitTime = -1, stride;
         private Color coat;
+        private Quaternion spin = Quaternion.identity;
+        private float tuck, collapse;
 
         public void Bind(Santa santa)
         {
@@ -85,7 +87,7 @@ namespace TwoSantas.Game
             return part;
         }
 
-        private void Swing() => punchTime = Time.time;
+        internal void Swing() => punchTime = Time.time;
         private void Squash() => hitTime = Time.time;
 
         private void LateUpdate()
@@ -93,38 +95,73 @@ namespace TwoSantas.Game
             if (santa) Pose();
         }
 
+        // 굴러간 거리만큼 외형만 돌린다. 본체, 시점, 그림자는 회전을 따라가지 않는다.
+        private void UpdateRoll(float radius)
+        {
+            bool rolling = santa.IsRolling;
+            tuck = Mathf.MoveTowards(tuck, rolling ? 1 : 0, Time.deltaTime * 7);
+            if (rolling)
+            {
+                Vector3 axle = Vector3.Cross(Vector3.up, santa.Body.linearVelocity);
+                float degrees = santa.RollSpeed * Time.deltaTime / radius * Mathf.Rad2Deg;
+                spin = (Quaternion.AngleAxis(degrees, axle.normalized) * spin).normalized;
+            }
+            else
+            {
+                spin = Quaternion.RotateTowards(spin, Quaternion.identity, Time.deltaTime * 1000);
+            }
+        }
+
         private void Pose()
         {
             float radius = santa.Capsule.radius;
+            float rollRadius = Mathf.Max(.66f, radius);
+            UpdateRoll(rollRadius);
+            collapse = santa.State == SantaState.Starved ? Mathf.Min(1, collapse + Time.deltaTime / .38f) : 0;
+            float fallen = Mathf.SmoothStep(0, 1, collapse);
             float compression = Mathf.Clamp01(1 - (Time.time - hitTime) / .1f);
             float stretch = 1 - .35f * compression;
-            float width = radius * (1 + .18f * compression);
+            float width = Mathf.Lerp(radius * (1 + .18f * compression), rollRadius, tuck);
             float punch = Mathf.Sin(Mathf.Clamp01((Time.time - punchTime) / .22f) * Mathf.PI);
             float speed = santa.State == SantaState.Normal ? santa.FixedInput.Move.magnitude : 0;
-            stride += Time.deltaTime * 15 * speed;
+            stride += Time.deltaTime * 15 * speed * (1 - tuck);
             float bob = Mathf.Sin(Time.time * 3.5f) * .014f + Mathf.Abs(Mathf.Sin(stride)) * speed * .045f;
-            var yaw = Quaternion.LookRotation(santa.Facing + Vector3.back * .49f);
-            var offset = Vector3.up * (bob - .11f - .14f * compression);
+            var pose = spin * Quaternion.LookRotation(santa.Facing) * Quaternion.Euler(-90 * fallen, 0, 0);
+            var offset = Vector3.up * Mathf.Lerp(bob - .11f - .14f * compression,
+                width - MassStats.Height * .5f, Mathf.Max(tuck, fallen));
 
             suit.localPosition = offset;
-            suit.localRotation = yaw;
-            suit.localScale = new Vector3(width * 2, (.85f + radius * .5f) * stretch, width * 2);
-            Vector3 face = offset + Vector3.up * (.456f * stretch) + yaw * Vector3.forward * (radius * .24f);
-            Place(head, face, yaw);
-            var tilt = Quaternion.Euler(Mathf.Sin(Time.time * 5 + stride) * 8 + punch * 19, 0, 0);
-            Place(hat, face + Vector3.up * .19f, yaw * tilt);
+            suit.localRotation = pose;
+            float height = Mathf.Lerp((.85f + radius * .5f) * stretch, width * 2, tuck);
+            suit.localScale = new Vector3(width * 2, height, width * 2);
+            var neck = Vector3.Lerp(new Vector3(0, .456f * stretch, radius * .24f),
+                new Vector3(0, .6f, .56f) * width, tuck);
+            Vector3 face = offset + pose * neck;
+            Place(head, face, pose);
+            float tilt = Mathf.Sin(Time.time * 5 + stride) * 8 * (1 - fallen) + punch * 19;
+            hat.localScale = Vector3.one * (1 - tuck * .22f);
+            Place(hat, face + pose * new Vector3(0, .19f - tuck * .05f, -.12f * tuck),
+                pose * Quaternion.Euler(Mathf.Lerp(tilt, -42, tuck), 0, 0));
             for (int i = 0; i < 2; i++)
             {
                 int side = 2 * i - 1;
                 float walk = Mathf.Sin(stride) * speed * side;
                 float jab = i == 1 ? punch : 0;
                 var shoulder = new Vector3(side * width * (.97f - .53f * jab), .13f, jab * (.52f + width * .45f));
-                Place(arms[i], offset + yaw * shoulder, yaw * Quaternion.Euler(-17 + walk * 21 - jab * 84, 0, side * 10));
+                float fold = tuck * (1 - jab);
+                shoulder = Vector3.Lerp(shoulder, new Vector3(side * .84f, .13f, .4f) * width, fold);
+                var arm = Quaternion.Euler(-17 + walk * 21 - jab * 84, 0, side * (10 + 62 * fallen));
+                Place(arms[i], offset + pose * shoulder,
+                    pose * Quaternion.Slerp(arm, Quaternion.Euler(-75, -side * 30, 0), fold));
                 var hip = new Vector3(side * width * .39f, -.497f, 0);
-                Place(boots[i], yaw * hip, yaw * Quaternion.Euler(-walk * 31, 0, 0));
+                hip = Vector3.Lerp(hip, new Vector3(side * .39f, -.64f, .21f) * width, tuck);
+                Place(boots[i], offset * Mathf.Max(tuck, fallen) + pose * hip,
+                    pose * Quaternion.Euler(Mathf.Lerp(-walk * 31, -56, tuck), 0, side * 15 * fallen));
             }
 
-            shadow.position = new Vector3(santa.Center.x, .006f, santa.Center.z);
+            bool floor = Physics.Raycast(santa.Center, Vector3.down, out RaycastHit hit, 9, 1 << 0);
+            shadow.gameObject.SetActive(floor);
+            if (floor) shadow.position = hit.point + Vector3.up * .012f;
             shadow.rotation = Quaternion.identity;
             shadow.localScale = new Vector3(radius * 2.12f, .012f, radius * 1.64f);
         }
@@ -132,7 +169,8 @@ namespace TwoSantas.Game
         private void Place(Transform part, Vector3 position, Quaternion rotation)
         {
             part.position = transform.TransformPoint(position);
-            part.localRotation = rotation;
+            var pivot = Quaternion.Slerp(part.parent.rotation, transform.rotation, Mathf.Max(tuck, collapse));
+            part.rotation = pivot * rotation;
         }
     }
 }

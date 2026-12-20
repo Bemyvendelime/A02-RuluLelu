@@ -9,7 +9,13 @@ namespace TwoSantas.Game
         private GameObject arena;
         private PadWatcher pads;
 
-        private void Start() => ResetArena();
+        public bool playCourse;
+        private void Start()
+        {
+            if (!playCourse) { ResetArena(); return; }
+            enabled = false;
+            gameObject.AddComponent<SnowRun>();
+        }
 
         private void Update()
         {

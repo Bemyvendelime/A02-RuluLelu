@@ -60,6 +60,71 @@ namespace TwoSantas.Tests.Play
             Assert.That(arena.red.Feet.x - start, Is.EqualTo(2.5f).Within(.3f));
         }
 
+        [UnityTest]
+        public IEnumerator Five_RollsWithMomentumAndBrakesAtRest()
+        {
+            var red = TestArena.Make(5, 1).red;
+            red.RollingEnabled = true;
+            TestArena.RedInput.Next.Move = Vector2.right;
+            yield return Simulate(.2f);
+            Assert.IsTrue(red.IsRolling);
+            float initial = red.RollSpeed;
+            yield return Simulate(.4f);
+            Assert.That(red.RollSpeed, Is.GreaterThan(initial + 1f));
+            TestArena.RedInput.Next.Move = Vector2.up;
+            yield return Simulate(.14f);
+            Assert.That(red.Body.linearVelocity.x, Is.GreaterThan(0));
+            Assert.That(red.Body.linearVelocity.z, Is.GreaterThan(0));
+            TestArena.RedInput.Next.Move = Vector2.zero;
+            yield return Simulate(.3f);
+            Assert.IsFalse(red.IsRolling);
+            Assert.That(red.RollSpeed, Is.LessThan(.05f));
+        }
+
+        [UnityTest]
+        public IEnumerator Six_RollsAndJumps_TeleportAndMassLossEndRoll()
+        {
+            var arena = TestArena.Make(6, 0);
+            var red = arena.red;
+            red.RollingEnabled = true;
+            TestArena.RedInput.Next.Move = Vector2.up;
+            yield return Simulate(.6f);
+            Assert.That(red.RollSpeed, Is.GreaterThan(7f));
+            TestArena.RedInput.Next.Jump = true;
+            yield return Simulate(.15f);
+            Assert.That(red.Feet.y, Is.GreaterThan(.1f));
+            Assert.IsTrue(red.Body.freezeRotation);
+            TestArena.RedInput.Next.Jump = false;
+            red.Teleport(Vector3.zero);
+            Assert.IsFalse(red.IsRolling);
+            yield return Simulate(.3f);
+            Assert.IsTrue(red.IsRolling);
+            arena.pool.Set(4, 2);
+            yield return Simulate(.1f);
+            Assert.IsFalse(red.IsRolling);
+            Assert.That(red.Body.linearVelocity.z, Is.EqualTo(3.5f * PhysicsTuning.Current.move).Within(.05f));
+        }
+
+        [UnityTest]
+        public IEnumerator Starved_FallsEvenAtZeroMassAndIgnoresInputUntilReset()
+        {
+            var arena = TestArena.Make(6, 0);
+            var green = arena.green;
+            yield return Simulate(1);
+            Assert.That(green.Feet.y, Is.GreaterThan(1f));
+            green.SetState(SantaState.Starved);
+            Assert.That(green.Body.linearVelocity, Is.EqualTo(Vector3.zero));
+            TestArena.GreenInput.Next.Move = Vector2.right;
+            float x = green.Feet.x;
+            yield return Simulate(.7f);
+            Assert.That(green.Feet.x, Is.EqualTo(x).Within(.05f));
+            Assert.That(green.Feet.y, Is.EqualTo(0).Within(.05f));
+            arena.pool.Set(3, 3);
+            green.SetState(SantaState.Normal);
+            yield return Simulate(.3f);
+            Assert.That(green.Feet.x, Is.GreaterThan(x + .5f));
+        }
+
         [Test]
         public void Crossing_AfterReactivation_StillIgnoresPartner()
         {

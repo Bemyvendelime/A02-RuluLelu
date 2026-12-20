@@ -57,7 +57,7 @@ namespace TwoSantas.Game
             lastPunch = Time.fixedTimeAsDouble;
 
             var from = santa.Center;
-            if (other && other.State != SantaState.Parked && other.State != SantaState.Launched &&
+            if (other && other.State != SantaState.Parked && other.State != SantaState.Launched && other.State != SantaState.Starved &&
                 PunchTargeting.CanHit(from, santa.Facing, other.Center, other.State == SantaState.Stuck,
                     tuning.reach, tuning.angle))
                 return new Swing(other, null);

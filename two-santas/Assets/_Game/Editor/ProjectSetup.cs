@@ -33,7 +33,7 @@ namespace TwoSantas.EditorTools
 
             ConfigurePipeline();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            new GameObject(nameof(GameRoot)).AddComponent<GameRoot>();
+            new GameObject(nameof(GameRoot)).AddComponent<GameRoot>().playCourse = true;
             if (!EditorSceneManager.SaveScene(scene, MainScene))
                 throw new InvalidOperationException($"Could not save {MainScene}");
 

@@ -22,6 +22,10 @@ namespace TwoSantas.Game
         public Vector3 Center => Body.position;
         public Vector3 Facing { get; private set; } = Vector3.right;
         public InputFrame FixedInput { get; private set; }
+        public bool RollingEnabled { get; set; }
+        internal bool CanRoll => RollingEnabled && Mass >= 5 && State == SantaState.Normal && Time.fixedTime >= assistedUntil;
+        public float RollSpeed => CanRoll ? Vector3.ProjectOnPlane(Body.linearVelocity, Vector3.up).magnitude : 0f;
+        public bool IsRolling => RollSpeed > .25f;
         internal Santa Partner { get; private set; }
         internal SantaPunch Punch { get; private set; }
         public event Action<SantaState> StateChanged;
@@ -30,6 +34,10 @@ namespace TwoSantas.Game
         private InputFrame pending;
         private SantaMotor motor;
         private PhysicsMaterial material;
+        internal Vector3 LookHeading;
+        private float assistedUntil;
+        private bool UseGravity => !Body.isKinematic && (Mass != 0 || State == SantaState.Starved);
+        internal void Assist(Vector3 velocity) { Body.linearVelocity=velocity; assistedUntil=Time.fixedTime+.48f; }
 
         public static Santa Create(SantaId id, MassPool pool, ISantaInput input, Vector3 feet, bool faceLeft = false)
         {
@@ -103,13 +111,15 @@ namespace TwoSantas.Game
         {
             FixedInput = pending;
             pending.Jump = pending.Punch = pending.Grab = false;
-            Body.useGravity = !Body.isKinematic && Mass != 0;
+            Body.useGravity = UseGravity;
             Punch.AdvanceRagdoll();
             motor.Resize(this);
             if (State != SantaState.Normal) return;
 
             Vector3 movement = new Vector3(FixedInput.Move.x, 0, FixedInput.Move.y);
-            if (movement.sqrMagnitude > 0) Facing = movement.normalized;
+            if (LookHeading.sqrMagnitude > 0) Facing = LookHeading;
+            else if (movement.sqrMagnitude > 0) Facing = movement.normalized;
+            if (Time.fixedTime < assistedUntil) return;
             motor.Move(this, movement);
         }
 
@@ -117,15 +127,14 @@ namespace TwoSantas.Game
         {
             if (State == next) return;
 
-            bool kinematic = next != SantaState.Normal && next != SantaState.Ragdoll;
+            bool kinematic = next != SantaState.Normal && next != SantaState.Ragdoll && next != SantaState.Starved;
             bool standUp = State == SantaState.Ragdoll;
             if (!Body.isKinematic)
             {
-                if (kinematic) Body.linearVelocity = Vector3.zero;
+                if (kinematic || next == SantaState.Starved) Body.linearVelocity = Vector3.zero;
                 Body.angularVelocity = Vector3.zero;
             }
             Body.isKinematic = kinematic;
-            Body.useGravity = !kinematic && Mass != 0;
             Body.freezeRotation = next != SantaState.Ragdoll;
             if (standUp)
             {
@@ -133,8 +142,11 @@ namespace TwoSantas.Game
                 motor.ResolveOverlaps(this);
             }
             State = next;
+            Body.useGravity = UseGravity;
             StateChanged?.Invoke(next);
         }
+
+        internal void Face(Vector3 direction) => Facing = direction;
 
         public void Teleport(Vector3 feet)
         {
@@ -143,6 +155,7 @@ namespace TwoSantas.Game
                 Body.linearVelocity = Vector3.zero;
                 Body.angularVelocity = Vector3.zero;
             }
+            assistedUntil = 0;
             Body.position = feet + CenterOffset;
         }
     }

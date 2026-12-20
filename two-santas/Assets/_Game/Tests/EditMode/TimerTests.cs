@@ -5,6 +5,40 @@ namespace TwoSantas.Tests.Edit
 {
     public sealed class TimerTests
     {
+        [TestCase(1,45)]
+        [TestCase(0,15)]
+        public void Hunger_ExpiresAtDeadline(int mass,int seconds)
+        {
+            var t=new HungerTimer();
+            Assert.AreEqual(seconds,t.SecondsLeft(mass));
+            for(int n=1;n<seconds*50;n++)Assert.IsFalse(t.Tick(mass,.02f));
+            Assert.IsTrue(t.Tick(mass,.02f));
+            Assert.AreEqual(0,t.SecondsLeft(mass));
+        }
+
+        [Test]
+        public void Hunger_ChangingBetweenLightWeightsKeepsTheSameReserve()
+        {
+            var t=new HungerTimer();
+            Assert.IsFalse(t.Tick(1,15));
+            Assert.AreEqual(10,t.SecondsLeft(0));
+            Assert.IsFalse(t.Tick(0,8));
+            Assert.AreEqual(6,t.SecondsLeft(1));
+            Assert.IsTrue(t.Tick(1,6));
+            t.Reset();
+            Assert.AreEqual(45,t.SecondsLeft(1));
+        }
+
+        [Test]
+        public void Hunger_RecoversWhenFedAndStaysFull()
+        {
+            var t=new HungerTimer();
+            Assert.IsFalse(t.Tick(0,14));
+            Assert.IsFalse(t.Tick(2,0));
+            Assert.IsFalse(t.Tick(4,300));
+            Assert.AreEqual(15,t.SecondsLeft(0));
+        }
+
         [Test]
         public void HoldTimer_ResetsWhenBroken()
         {

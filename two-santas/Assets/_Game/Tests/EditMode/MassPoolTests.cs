@@ -6,6 +6,22 @@ namespace TwoSantas.Tests.Edit
 {
     public sealed class MassPoolTests
     {
+        [TestCase(SantaId.Red,SantaId.Green)]
+        [TestCase(SantaId.Green,SantaId.Red)]
+        public void Share_FeedsTheHungryPartnerOnly(SantaId giver,SantaId friend)
+        {
+            var p=new MassPool(giver==SantaId.Red?6:0,giver==SantaId.Green?6:0);
+            int changes=0;
+            p.Changed+=()=>changes++;
+            Assert.IsFalse(p.TryShare(friend));
+            Assert.IsTrue(p.TryShare(giver));
+            Assert.AreEqual((5,1),(p.Get(giver),p.Get(friend)));
+            Assert.IsTrue(p.TryShare(giver));
+            Assert.IsFalse(p.TryShare(giver));
+            Assert.AreEqual((4,2),(p.Get(giver),p.Get(friend)));
+            Assert.AreEqual(2,changes);
+        }
+
         [Test]
         public void Punch_MovesOneToAttacker()
         {
