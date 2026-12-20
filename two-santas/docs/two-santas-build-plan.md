@@ -356,11 +356,11 @@ public readonly struct MassStats {
 }
 ```
 
-- [ ] `Packages/manifest.json`에 `com.unity.inputsystem`과 `com.unity.test-framework`가 있는지 보고, 없으면 `ProjectSetup`에서 `PackageManager.Client.Add`로 추가하고 요청이 끝날 때까지 기다린다.
-- [ ] Git 저장소를 만들고 Unity용 `.gitignore`(`Library/`, `Temp/`, `Logs/`, `UserSettings/`, `Builds/`, `TestResults/`)를 넣는다.
-- [ ] `ProjectSetup.Run()`을 만든다. 중력 `(0,-20,0)`, Active Input Handling은 Input System, 씬 `Main.unity` 생성과 빌드 목록 등록까지 한다. `GameRoot` 클래스는 빈 `MonoBehaviour`로 먼저 만든다.
+- [x] `Packages/manifest.json`에 `com.unity.inputsystem`과 `com.unity.test-framework`가 있는지 보고, 없으면 `ProjectSetup`에서 `PackageManager.Client.Add`로 추가하고 요청이 끝날 때까지 기다린다.
+- [x] Git 저장소를 만들고 Unity용 `.gitignore`(`Library/`, `Temp/`, `Logs/`, `UserSettings/`, `Builds/`, `TestResults/`)를 넣는다.
+- [x] `ProjectSetup.Run()`을 만든다. 중력 `(0,-20,0)`, Active Input Handling은 Input System, 씬 `Main.unity` 생성과 빌드 목록 등록까지 한다. `GameRoot` 클래스는 빈 `MonoBehaviour`로 먼저 만든다.
 - [ ] `"$UNITY" -batchmode -quit -projectPath . -executeMethod TwoSantas.EditorTools.ProjectSetup.Run -logFile -`를 실행한다. 종료 코드 0이고 `Main.unity`가 생겨야 한다.
-- [ ] 실패하는 테스트를 쓴다.
+- [x] 실패하는 테스트를 쓴다.
 
 ```csharp
 [Test] public void Punch_MovesOneToAttacker() {
@@ -390,7 +390,7 @@ public void Stats_MatchDesign(int m, float r, float speed, float jump, float ris
 
 - [ ] `EDIT(Mass)` → 컴파일 실패 또는 FAIL을 확인한다.
 - [ ] 두 클래스를 구현하고 `EDIT(Mass)` → PASS.
-- [ ] 커밋: `feat: 질량 규칙과 프로젝트 설정`
+- [x] 커밋: `feat: 질량 규칙과 프로젝트 설정`
 
 ### 작업 2: 퍼즐 판정과 입력 배정
 
@@ -426,7 +426,7 @@ public struct InputFrame { public UnityEngine.Vector2 Move; public bool Jump, Pu
 public interface ISantaInput { InputFrame Read(); }
 ```
 
-- [ ] 실패하는 테스트를 쓴다.
+- [x] 실패하는 테스트를 쓴다.
 
 ```csharp
 [TestCase(3, false)] [TestCase(4, true)] [TestCase(5, true)] [TestCase(6, false)]
@@ -461,8 +461,8 @@ public void Neck_FitsThreeOrLess(int m, bool ok) => Assert.AreEqual(ok, Judge.Fi
 ```
 
 - [ ] `EDIT(Judge|Timer|PadSlots)` → FAIL 확인 후 구현, 다시 실행해 PASS.
-- [ ] `PadWatcher`가 `InputSystem.onDeviceChange`를 `PadSlots`에 전달하고, `DeviceSantaInput(SantaId, PadSlots)`가 3장 조작표대로 게임패드와 키보드 입력을 합친다. 이동은 길이 1로 제한하고 스틱 데드존은 0.2로 한다.
-- [ ] 커밋: `feat: 퍼즐 판정, 타이머, 입력 배정`
+- [x] `PadWatcher`가 `InputSystem.onDeviceChange`를 `PadSlots`에 전달하고, `DeviceSantaInput(SantaId, PadSlots)`가 3장 조작표대로 게임패드와 키보드 입력을 합친다. 이동은 길이 1로 제한하고 스틱 데드존은 0.2로 한다.
+- [x] 커밋: `feat: 퍼즐 판정, 타이머, 입력 배정`
 
 ### 작업 3: 산타 이동, 떠오르기, 몸 크기
 
@@ -493,7 +493,7 @@ public static class TestArena {
 
 `TestArena`는 폭 20의 바닥, 좌우 벽, 천장을 만들고 빨강을 `(-0.5,0,0)`, 초록을 `(0.5,0,0)`에 둔다. `[TearDown]`에서 만든 오브젝트를 모두 지운다.
 
-- [ ] 실패하는 PlayMode 테스트를 쓴다.
+- [x] 실패하는 PlayMode 테스트를 쓴다.
 
 | 테스트 | 조건 | 통과 기준 |
 |---|---|---|
@@ -505,7 +505,7 @@ public static class TestArena {
 | `Growing_AgainstWallAndCeiling_StaysInside` | 천장 2.2, 빨강을 왼쪽 벽에 붙이고 `Set(6,0)`, 1초 | 캡슐이 벽, 바닥, 천장 안쪽에 있음 (오차 0.05) |
 
 - [ ] `PLAY(SantaMotorTests)` → FAIL 확인.
-- [ ] 구현한다. 점프 초기 속도는 `sqrt(2 * 20 * JumpHeight)`. 스틱 위아래는 `z` 이동이다. 질량 0은 `useGravity = false`이고 수직 속도 1.2. 캡슐 반지름은 0.2초 동안 목표값으로 보간하고, 벽과 겹치면 `Physics.ComputePenetration`으로 안쪽으로 밀어 넣는다.
+- [x] 구현한다. 점프 초기 속도는 `sqrt(2 * 20 * JumpHeight)`. 스틱 위아래는 `z` 이동이다. 질량 0은 `useGravity = false`이고 수직 속도 1.2. 캡슐 반지름은 0.2초 동안 목표값으로 보간하고, 벽과 겹치면 `Physics.ComputePenetration`으로 안쪽으로 밀어 넣는다.
 - [ ] `PLAY(SantaMotorTests)` → PASS. 커밋: `feat: 산타 이동과 떠오르기`
 
 ### 작업 4: 펀치와 래그돌 (첫 시제품)
