@@ -77,7 +77,7 @@ namespace TwoSantas.Game
             Type(new Rect(cx-310,h-59,620,25),"F  펀치 15 kg     B  나누기 10 kg     음식 +20 kg     0 kg 사망",15,Honey);
             string mouse=Cursor.lockState==CursorLockMode.Locked?"Esc  커서":"클릭  시점";
             string swap=Remote?"":"     Tab  교대";
-            Type(new Rect(cx-310,h-35,620,25),$"{mouse}     WASD  이동     Space  점프     G  구조     R  재배치{swap}     H  숨김",15,Cream);
+            Type(new Rect(cx-310,h-35,620,25),$"{mouse}     WASD  이동     Space  점프     R  재배치{swap}     H  숨김",15,Cream);
         }
 
         // Share screen coordinates and collision avoidance between the host and LAN views.
@@ -137,7 +137,7 @@ namespace TwoSantas.Game
         }
         void OnGUI()
         {
-            if(Event.current.type!=EventType.Repaint||!map||framingCity)return;
+            if(Event.current.type!=EventType.Repaint||FrontEnd||!map||framingCity)return;
             if(!pill)
             {
                 pill=new Texture2D(1,1);

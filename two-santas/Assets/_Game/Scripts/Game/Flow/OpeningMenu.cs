@@ -5,8 +5,9 @@ using UnityEngine.InputSystem;
 
 namespace TwoSantas.Game
 {
-    // The course is created only after the opening, so no physics, input or timers run behind it.
-    public sealed class OpeningMenu : MonoBehaviour
+    // The island uses the actual game camera for its title and flight sequence.
+    // Both playable bodies stay parked until the menu releases the course.
+    public sealed partial class OpeningMenu : MonoBehaviour
     {
         internal enum ScreenState { Title, Story, Settings, Leaving }
         internal ScreenState State { get; private set; }
@@ -50,7 +51,7 @@ namespace TwoSantas.Game
         public static bool BypassForAutomation()
         {
             foreach (string arg in Environment.GetCommandLineArgs())
-                if (arg == "-skipOpening" || arg == "-stageMenu" || arg == "-seesaw" || arg == "-santaTour" || arg == "-santaSurvival" ||
+                if (arg == "-skipOpening" || arg == "-stageMenu" || arg == "-seesaw" || arg == "-fountain" || arg == "-santaTour" || arg == "-santaSurvival" ||
                     arg == "-santaCapture" || arg == "-santaLoopback" || arg.StartsWith("-atelier", StringComparison.Ordinal)) return true;
             return false;
         }
@@ -60,25 +61,33 @@ namespace TwoSantas.Game
             beginCourse = start;
             stageShortcut = false;
             canChoose = TryGetComponent<GameRoot>(out var root) && root.islandCity;
-            title = Resources.Load<Texture2D>("Opening/Parcel");
-            legacyArt = !title;
-            if (legacyArt) title = Resources.Load<Texture2D>("Opening/Title");
-            storyboard = Resources.Load<Texture2D>("Opening/Story");
+            if (canChoose)
+            {
+                city = gameObject.AddComponent<SnowRun>();
+                city.IslandCity = true;
+                city.FrontEnd = this;
+                QueuePreview();
+            }
+            else LoadPaperOpening();
             State = ScreenState.Title;
-            enterFade = 1;
+            enterFade = city ? 0 : 1;
             selectedVolume = Mathf.Clamp01(PlayerPrefs.GetFloat("TwoSantas.Volume", .75f));
             AudioListener.volume = selectedVolume;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             Application.targetFrameRate = 60;
-            menuCamera = new GameObject("Opening Camera").AddComponent<Camera>();
-            menuCamera.transform.SetParent(transform, false);
-            menuCamera.clearFlags = CameraClearFlags.SolidColor;
-            menuCamera.backgroundColor = ink;
-            menuCamera.cullingMask = 0;
-            menuCamera.depth = 100;
-            menuCamera.gameObject.AddComponent<AudioListener>();
-            sound = menuCamera.gameObject.AddComponent<AudioSource>();
+            if (city) sound = gameObject.AddComponent<AudioSource>();
+            else
+            {
+                menuCamera = new GameObject("Opening Camera").AddComponent<Camera>();
+                menuCamera.transform.SetParent(transform, false);
+                menuCamera.clearFlags = CameraClearFlags.SolidColor;
+                menuCamera.backgroundColor = ink;
+                menuCamera.cullingMask = 0;
+                menuCamera.depth = 100;
+                menuCamera.gameObject.AddComponent<AudioListener>();
+                sound = menuCamera.gameObject.AddComponent<AudioSource>();
+            }
             pageSound = MakeSound(true);
             bell = MakeSound(false);
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
@@ -86,6 +95,14 @@ namespace TwoSantas.Game
 #else
             font = Font.CreateDynamicFontFromOSFont(new[] {"Apple SD Gothic Neo", "Noto Sans CJK KR", "Arial"}, 36);
 #endif
+        }
+
+        void LoadPaperOpening()
+        {
+            title = Resources.Load<Texture2D>("Opening/Parcel");
+            legacyArt = !title;
+            if (legacyArt) title = Resources.Load<Texture2D>("Opening/Title");
+            storyboard = Resources.Load<Texture2D>("Opening/Story");
             if (!title || !storyboard) Debug.LogError("Opening illustrations are missing from Resources/Opening.");
             Debug.Log("OPENING title ready; course has not started.");
         }
@@ -114,7 +131,7 @@ namespace TwoSantas.Game
         {
             enterFade = Mathf.MoveTowards(enterFade, 0, Time.unscaledDeltaTime * 2);
             pageFade = Mathf.MoveTowards(pageFade, 0, Time.unscaledDeltaTime * 4);
-            if (State == ScreenState.Leaving) return;
+            if (State == ScreenState.Leaving || recording) return;
             var pad = Gamepad.current;
             bool confirm = pad?.buttonSouth.wasPressedThisFrame == true;
             bool back = pad?.buttonEast.wasPressedThisFrame == true;
@@ -133,6 +150,12 @@ namespace TwoSantas.Game
             }
             else if (State == ScreenState.Story)
             {
+                if (city)
+                {
+                    if (back || confirm || Mouse.current?.leftButton.wasPressedThisFrame == true && elapsed > .35f) Skip();
+                    else if ((elapsed += Mathf.Min(.08f,Time.unscaledDeltaTime)) >= FlightLength) Finish();
+                    return;
+                }
                 if (back) { Skip(); return; }
                 if (pad?.buttonNorth.wasPressedThisFrame == true) AutoAdvance = !AutoAdvance;
                 if (pad?.dpad.left.wasPressedThisFrame == true) { Previous(); return; }
@@ -148,6 +171,7 @@ namespace TwoSantas.Game
         // IMGUI owns menu keyboard events; gameplay keeps its existing Input System controls.
         void HandleKeyboard(Event e)
         {
+            if (recording) return;
             if (e.type == EventType.KeyUp) { if (heldKey == e.keyCode) heldKey = KeyCode.None; return; }
             if (e.type != EventType.KeyDown || e.keyCode == KeyCode.None || State == ScreenState.Leaving) return;
             if (heldKey == e.keyCode) { e.Use(); return; }
@@ -169,7 +193,8 @@ namespace TwoSantas.Game
             }
             else if (State == ScreenState.Story)
             {
-                if (back) Skip();
+                if (city) { if (back || confirm || e.keyCode == KeyCode.Space) Skip(); }
+                else if (back) Skip();
                 else if (e.keyCode == KeyCode.LeftArrow) Previous();
                 else if (e.keyCode == KeyCode.P) AutoAdvance = !AutoAdvance;
                 else if (confirm || e.keyCode == KeyCode.Space || e.keyCode == KeyCode.RightArrow) Next();
@@ -208,7 +233,8 @@ namespace TwoSantas.Game
             AutoAdvance = true;
             State = ScreenState.Story;
             Cursor.visible = false;
-            TurnTo(0);
+            if (city) { elapsed = 0; enterFade = 0; city.LaunchFlight(); }
+            else TurnTo(0);
         }
         void TurnTo(int index)
         {
@@ -229,12 +255,22 @@ namespace TwoSantas.Game
         internal void Skip() { if (State == ScreenState.Story) Finish(); }
         void Finish()
         {
+            if (city) city.StopFlightAudio();
             if (replay) { State = ScreenState.Title; Cursor.visible = true; enterFade = .5f; return; }
             State = ScreenState.Leaving;
             StartCoroutine(EnterGame());
         }
         IEnumerator EnterGame()
         {
+            if (city)
+            {
+                yield return null;
+                city.ReleaseFlight(chooseStage);
+                beginCourse?.Invoke();
+                enabled = false;
+                Destroy(this);
+                yield break;
+            }
             sound.PlayOneShot(bell);
             float seconds = 0;
             while (seconds < .55f) { seconds += Time.unscaledDeltaTime; enterFade = Mathf.Clamp01(seconds / .55f); yield return null; }
@@ -290,11 +326,12 @@ namespace TwoSantas.Game
             GUI.depth = -1000;
             GUI.color = Color.white;
             bool story = State == ScreenState.Story || (State == ScreenState.Leaving && !chooseStage);
-            Fill(new Rect(0, 0, Screen.width, Screen.height), story ? paper : spruce);
+            if (!city) Fill(new Rect(0, 0, Screen.width, Screen.height), story ? paper : spruce);
             float scale = Mathf.Min(Screen.width / W, Screen.height / H);
             Matrix4x4 original = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - W * scale) / 2, (Screen.height - H * scale) / 2), Quaternion.identity, Vector3.one * scale);
-            if (story) DrawStory();
+            if (story && city) DrawFlight();
+            else if (story) DrawStory();
             else DrawTitle();
             if (State == ScreenState.Settings) DrawSettings();
             if (enterFade > 0) Fill(new Rect(0, 0, W, H), new Color(0, 0, 0, enterFade));
@@ -353,16 +390,20 @@ namespace TwoSantas.Game
 
         void DrawTitle()
         {
-            if (title && !legacyArt) GUI.DrawTexture(new Rect(0, 0, W, H), title, ScaleMode.StretchToFill, false);
+            if (city) DrawFlightTitle();
+            else if (title && !legacyArt) GUI.DrawTexture(new Rect(0, 0, W, H), title, ScaleMode.StretchToFill, false);
             else if (title)
             {
                 // The original team illustration has baked-in controls on the left.
                 GUI.DrawTextureWithTexCoords(new Rect(640, 0, 960, H), title, new Rect(.4f, 0, .6f, 1));
                 Fill(new Rect(636, 0, 4, H), gold);
             }
-            Headline("두 산타와", 104, 173, 358, cream);
-            Headline("여섯 개의 선물", 88, 277, 496, gold);
-            ParcelMark();
+            if (!city)
+            {
+                Headline("두 산타와", 104, 173, 358, cream);
+                Headline("여섯 개의 선물", 88, 277, 496, gold);
+                ParcelMark();
+            }
 
             bool interactive = State == ScreenState.Title;
             Vector2 mouse = Event.current.mousePosition;
@@ -430,6 +471,7 @@ namespace TwoSantas.Game
         {
             if (destroying) return;
             destroying = true;
+            if (city && sound) Destroy(sound);
             if (menuCamera) Destroy(menuCamera.gameObject);
             if (pageSound) Destroy(pageSound);
             if (bell) Destroy(bell);

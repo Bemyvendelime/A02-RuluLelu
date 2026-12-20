@@ -10,9 +10,6 @@ namespace TwoSantas.Game
         // Unlike the street throw, launch above the cornice and let the normal
         // swept flight, gravity and catch logic do the rest in both directions.
         const float RelaySeconds=1.78f;
-        const float BenchSeconds=1.31f;
-        V BenchArc(float t)=>V.Lerp(BenchLeft,BenchRight,t)+V.up*1.1f
-            -Physics.gravity*(.5f*BenchSeconds*BenchSeconds*t*(1-t));
         bool roofCheckpoint;
         bool RelayCharged;
         bool RelayPowered
@@ -37,10 +34,10 @@ namespace TwoSantas.Game
         int RoofRider(int lane)=>RiderAt(lane==0?HighPad:LowPad,1.12f,.22f);
         bool BothRoofs=>Stage==RelayStage&&!GiftReady&&RoofRider(0)>=0&&RoofRider(1)>=0;
 
-        MassFlight ArcPass(int who,float seconds)
+        MassFlight ArcPass(int who,float seconds,float lift=0)
         {
-            V from=actors[who].Center+V.up*.2f;
-            V velocity=(actors[1-who].Center-from)/seconds-Physics.gravity*(seconds*.5f);
+            V from=actors[who].Center+V.up*(.2f+lift);
+            V velocity=(actors[1-who].Center+V.up*lift-from)/seconds-Physics.gravity*(seconds*.5f);
             return new MassFlight(from,velocity);
         }
         void CheckRelay()

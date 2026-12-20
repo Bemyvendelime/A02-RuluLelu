@@ -71,6 +71,15 @@ namespace TwoSantas.Game
             {
                 int gift=i;
                 Stage=GiftSteps[i];
+                if(Stage==FountainStage)
+                {
+                    // This shot begins on impact. Use the same route as the full tour.
+                    SelectStage(FountainStage);
+                    yield return new WaitForSeconds(.4f);
+                    yield return TraverseBurrow(false,false);
+                    VerifyCity(GiftCount==gift+1&&Stage==RelayStage,"one gift per collapse");
+                    continue;
+                }
                 var goal=GiftSpot(Stage);
                 actors[0].Teleport(goal+V.up*.12f);
                 actors[1].Teleport(SpawnAt(1));
@@ -138,6 +147,13 @@ namespace TwoSantas.Game
         IEnumerator CityTour()
         {
             Time.captureFramerate=30;
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-fountainCheck")>=0)
+            {
+                yield return InspectFountain();
+                Debug.Log("City fountain checks complete");
+                Application.Quit();
+                yield break;
+            }
             var middle=(actors[0].Feet+actors[1].Feet)*.5f;
             yield return CityView("pair",middle+new V(3.2f,1.32f,.05f),middle+V.up*.96f);
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-stageCheck")>=0)
@@ -168,8 +184,8 @@ namespace TwoSantas.Game
                 SaveCheckpoint();
                 ResetRoom();
                 started=true;
-                for(int i=0;i<2;i++)
-                    actors[i].Teleport(new V(23.76f,.11f,i==0?21.65f:13.2f));
+                actors[0].Teleport(BenchRight+V.up*.1f);
+                actors[1].Teleport(Burrow+new V(1.02f,.1f,2.38f));
                 yield return new WaitForSeconds(.28f);
                 yield return Rooftops(true);
                 NewRun();
@@ -217,53 +233,167 @@ namespace TwoSantas.Game
             ResetRoom();
             yield return EscapeRun(true);
         }
-        // Isolated negative checks, followed by a complete fresh run without warps.
+        // Probe the actual walkable surfaces, including the four corners of the cut.
+        void VerifyBurrowFloor(float height)
+        {
+            for(int i=0;i<5;i++)
+            {
+                V offset=i==0?V.zero:new V(i<=2?-.88f:.88f,0,i%2==0?-1.22f:1.22f);
+                bool found=Physics.Raycast(Burrow+offset+V.up*.32f,V.down,out var hit,1.5f,1,QueryTriggerInteraction.Ignore);
+                VerifyCity(found&&Mathf.Abs(hit.point.y-height)<.04f,$"paving sample {i} expected {height} got {hit.point.y}");
+            }
+        }
+        void VerifyIntactPaving(string label)
+        {
+            VerifyCity(Stage==FountainStage&&GiftCount==1&&!GiftReady&&!Cutscene&&
+                OverOpening(actors[0].Feet)&&Planted(0),label);
+            VerifyBurrowFloor(Burrow.y);
+        }
+
         IEnumerator InspectFountain()
         {
-            Stage=FountainStage;
-            pool.Restore(120,80);
-            SaveCheckpoint();
-            ResetRoom();
-            started=true;
-            var plaza=Fountain-V.right*7.23f;
-            actors[0].Teleport(new V(plaza.x,.1f,plaza.z));
-            actors[1].Teleport(SpawnAt(1));
-            yield return new WaitForSeconds(.4f);
-            demo[0].Jump=true;demo[1].Jump=true;
-            yield return null;
-            demo[0]=demo[1]=default;
-            yield return new WaitForSeconds(1.3f);
-            VerifyCity(Stage==FountainStage&&!seats.gameObject.activeSelf,"low jump nearby and high jump outside the plaza do not count");
-            actors[1].Teleport(new V(plaza.x,.1f,plaza.z+.65f));
+            SelectStage(FountainStage);
             yield return new WaitForSeconds(.42f);
-            demo[1].Jump=true;
+            VerifyCity(Stage==FountainStage&&Kg(0)==80&&Kg(1)==120&&!GiftReady,"paving checkpoint");
+            VerifyBurrowFloor(Burrow.y);
+            yield return Snap("burrow-approach");
+
+            // The crack can creak under a heavy player indefinitely.
+            pool.Restore(160,40);
+            yield return Walk(0,Burrow,1.5f);
+            yield return new WaitForSeconds(2);
+            VerifyIntactPaving("160 kg standing on the crack");
+            yield return Snap("burrow-standing");
+            demo[0].Jump=true;yield return null;demo[0]=default;
+            yield return new WaitForSeconds(.16f);
+            VerifyCity(actors[0].Feet.y>Burrow.y+.14f,"heavy jump took off from street level");
+            yield return new WaitForSeconds(.56f);
+            VerifyIntactPaving("160 kg jumping on the crack");
+
+            // A high fall with no prior footing on the fountain must also fail.
+            actors[0].Teleport(Burrow+V.up*3);
+            yield return new WaitForSeconds(1);
+            VerifyIntactPaving("160 kg falling from open air");
+            ResetRoom();
+            yield return new WaitForSeconds(.36f);
+            yield return ClimbFountain();
+            yield return Walk(0,Burrow,1.4f);
+            yield return new WaitForSeconds(.4f);
+            VerifyIntactPaving("80 kg dropping from the fountain");
+            ResetRoom();
+            yield return new WaitForSeconds(.36f);
+            VerifyCity(Stage==FountainStage&&GiftCount==1&&!GiftReady,"retry restores intact paving");
+            yield return TraverseBurrow(true,true);
+
+            // Practice starts the other player in the hole.
+            SelectStage(PitStage);
+            yield return new WaitForSeconds(.4f);
+            VerifyCity(BurrowPair&&OnBurrowFloor(1)&&Kg(0)==80&&Kg(1)==120&&GiftCount==2,
+                "stage 05 starts with the second player below");
+            yield return LeaveBurrow(1,false);
+        }
+
+        IEnumerator ClimbFountain()
+        {
+            // Take off from the paving and land on the west lip of the actual fountain mesh.
+            yield return Walk(0,Burrow-V.right*.72f,1.14f);
+            yield return new WaitForSeconds(.16f);
+            yaw[0]=90;
+            yield return Walk(0,Fountain-V.right*4.25f,1.2f,true);
+            yield return new WaitForSeconds(.36f);
+            VerifyCity(Kg(0)==80&&OnFountain(0),"light player lands on the fountain rim");
+            yaw[0]=-90;
+        }
+
+        IEnumerator PassAtBurrow(int sender,int expectedRed,bool capture)
+        {
+            demo[sender].Share=true;
             yield return null;
-            demo[1]=default;
-            float end=Time.time+1.1f;
-            while(Stage==FountainStage&&Time.time<end)yield return null;
-            VerifyCity(Stage==BenchStage&&fountainWinner==1&&FountainFlash&&!Standing(1),
-                "green Santa hits the red line on the way up without hunting for a landing");
-            yield return new WaitForEndOfFrame();
-            VerifyCity(seats.gameObject.activeSelf&&GiftCount==1&&!GiftReady&&LockCount==1,"both scales appear on the triggering frame");
-            for(int i=0;i<2;i++)
+            demo[sender]=default;
+            VerifyCity(ThrowPending&&PendingKg(sender)==20,"one 20 kg piece in flight");
+            if(capture)
             {
-                PlaceCityMarkers(cams[i],i,1280,720);
-                VerifyCity(markers[0].arrow!=2&&markers[1].arrow!=2&&CityMessage(i).Contains("저울"),"bench reveal on both screens");
+                yield return new WaitForSeconds(.45f);
+                yield return CityView("burrow-pass",Burrow+new V(-4.16f,3.22f,-.66f),Burrow+new V(0,1.04f,1.02f));
             }
-            yield return Snap("rulers");
-            yield return new WaitForSeconds(1.4f);
-            VerifyCity(!rods.gameObject.activeSelf&&seats.gameObject.activeSelf,"scales stay after the ruler flash");
-            // Sampled inside corner of the octagonal lip, outside the former circular gate.
-            Stage=FountainStage;
-            pool.Restore(100,100);
-            SaveCheckpoint();
-            ResetRoom();
-            actors[0].Teleport(new V(28.4f,2.41f,14.4f));
-            yield return new WaitForSeconds(.14f);
-            VerifyCity(Stage==BenchStage&&fountainWinner==0,"inside corner counts at the same height, independent of weight");
-            ResetRoom();
-            yield return new WaitForSeconds(.1f);
-            VerifyCity(Stage==BenchStage&&!FountainFlash&&seats.gameObject.activeSelf&&!GiftReady,"bench checkpoint after a retry");
+            float end=Time.time+1.35f;
+            while(ThrowPending&&Time.time<end)yield return null;
+            VerifyCity(!ThrowPending&&Kg(0)==expectedRed&&Kg(1)==200-expectedRed,
+                $"paving pass by {sender} reaches {expectedRed}/{200-expectedRed}");
+        }
+
+        // The ordinary tour uses the same inputs as the isolated check, without retries or warps.
+        IEnumerator TraverseBurrow(bool check,bool retry)
+        {
+            focus=0;
+            yaw[0]=180;yaw[1]=0;
+            pitch[0]=pitch[1]=0;
+            V eye=Burrow+new V(-3.36f,4.76f,-1.47f);
+            V target=Burrow+new V(0,.25f,.45f);
+            VerifyCity(Stage==FountainStage&&OnRim(0)&&OnRim(1)&&Kg(0)==80&&Kg(1)==120,
+                "both sides reached before climbing");
+            if(check)yield return CityView("burrow-closed",eye,target);
+            yield return ClimbFountain();
+            yield return Walk(1,Burrow+new V(-.65f,0,2.52f),1.85f);
+            yield return new WaitForSeconds(.22f);
+            yaw[1]=132;
+            if(check)yield return CityView("burrow-fountain",Burrow+new V(-3.2f,4.56f,-3.62f),Burrow+new V(1.7f,1.47f,.6f));
+            yield return PassAtBurrow(1,100,false);
+            yield return PassAtBurrow(1,120,false);
+            yield return new WaitForSeconds(.3f);
+            VerifyCity(OnFountain(0)&&OnRim(1)&&GiftCount==1&&!Cutscene,"120 kg on the fountain before dropping");
+
+            var approach=StartCoroutine(Walk(0,Burrow,1.4f));
+            float end=Time.time+1.66f;
+            while(Stage==FountainStage&&Time.time<end)yield return null;
+            VerifyCity(Stage==PitStage&&GiftCount==2&&Cutscene&&ShotTime<.1f&&OverOpening(actors[0].Feet),
+                "landing immediately awards the second gift and begins the shot");
+            int firstFrame=Time.frameCount;
+            while(Cutscene&&ShotTime<.28f)yield return null;
+            if(check)yield return Snap("burrow-fall");
+            while(Cutscene&&ShotTime<.9f)yield return null;
+            VerifyCity(Cutscene&&InBurrow(0)&&GiftCount==2,"player falls during the shot");
+            while(Cutscene)yield return null;
+            VerifyCity(Mathf.Abs(Time.frameCount-firstFrame-3*Time.captureFramerate)<=3,"three second collapse shot");
+            yield return approach;
+            yield return new WaitForSeconds(.35f);
+            VerifyCity(Stage==PitStage&&BurrowPair&&OnBurrowFloor(0)&&OnRim(1)&&GiftCount==2,
+                "one player lands a metre down while the other stays above");
+            VerifyBurrowFloor(Burrow.y-1);
+            if(check)yield return CityView("burrow-open",eye,target);
+            if(retry)
+            {
+                demo[1].Grab=true;yield return null;demo[1]=default;
+                yield return new WaitForSeconds(.45f);
+                VerifyCity(IsBelly(1)&&OnBurrowFloor(0)&&Stage==PitStage&&GiftCount==2,
+                    "G above the pit lies down without pulling the other player out");
+                demo[1].Grab=true;yield return null;demo[1]=default;
+
+                yield return Walk(0,Burrow+V.forward*2.52f,.85f,true);
+                yield return new WaitForSeconds(.3f);
+                VerifyCity(Stage==PitStage&&BurrowPair&&OnBurrowFloor(0)&&Kg(0)==120&&GiftCount==2,
+                    "120 kg cannot jump out");
+                if(check)yield return CityView("burrow-blocked",eye,target);
+                ResetRoom();
+                yield return new WaitForSeconds(.4f);
+                VerifyCity(Stage==PitStage&&BurrowPair&&OnBurrowFloor(0)&&OnRim(1)&&GiftCount==2&&
+                    Kg(0)==120&&Kg(1)==80&&!GiftReady&&!Cutscene,"retry preserves the hole and the collected gift");
+                VerifyBurrowFloor(Burrow.y-1);
+            }
+            yield return LeaveBurrow(0,check);
+        }
+
+        IEnumerator LeaveBurrow(int below,bool capture)
+        {
+            yaw[below]=0;
+            yield return PassAtBurrow(below,100,capture);
+            VerifyCity(Stage==PitStage&&BurrowPair&&GiftCount==2&&!Cutscene,"lighter player still needs to jump");
+            yield return Walk(below,Burrow+new V(.52f,0,2.52f),1.45f,true);
+            yield return new WaitForSeconds(.42f);
+            VerifyCity(Stage==RelayStage&&!Cutscene&&GiftCount==2&&OnRim(0)&&OnRim(1)&&
+                actors[below].Feet.z>Burrow.z+BurrowZ&&Kg(0)==100&&Kg(1)==100,
+                "100 kg jumps north to the street without another gift");
+            if(capture)yield return CityView("burrow-exit",Burrow+new V(-3.36f,4.76f,-1.47f),Burrow+V.forward*1.4f);
         }
         IEnumerator InspectBridge()
         {
@@ -313,7 +443,7 @@ namespace TwoSantas.Game
         }
         IEnumerator Rooftops(bool check)
         {
-            VerifyCity(Kg(0)==100&&Kg(1)==100,"bench balance carried to the roofs");
+            VerifyCity(Kg(0)==100&&Kg(1)==100,"equal weights carried to the roofs");
             focus=0;
             yaw[0]=0;
             yield return Pair(new V(23.55f,0,24.6f),new V(23.67f,0,24.52f),3.2f);
@@ -439,33 +569,19 @@ namespace TwoSantas.Game
             yield return mate;
             mate=StartCoroutine(Walk(1,new V(23.5f,0,8.55f),2.4f));
             yield return Look(12,0,.35f);
-            yield return Walk(0,new V(23.75f,0,16.8f),2.1f);
+            yield return Walk(0,Burrow+new V(-.65f,0,2.52f),3.25f);
             yield return mate;
-            yield return Look(89,-5,.4f);
-            mate=StartCoroutine(Walk(1,new V(23.8f,0,17.6f),2.8f));
-            if(check)yield return Snap("jump");
-            yield return Walk(0,Fountain-V.right*4.14f,1.2f,true);
-            yield return new WaitForSeconds(.4f);
-            VerifyCity(Stage==BenchStage&&GiftCount==1&&CookieCount==2&&fountainWinner==0&&seats.gameObject.activeSelf,"fountain jump");
-            if(check)yield return Snap("rim");
-            yield return mate;
-            yield return Look(-4,12,.49f);
+            yield return Look(179,0,.4f);
+            yield return Walk(1,Burrow+new V(-.65f,0,-2.52f),2.36f);
+            yield return new WaitForSeconds(.22f);
+            VerifyCity(CookieCount==2,"fountain approach cookie");
+            yield return TraverseBurrow(check,false);
+            yield return Look(4,1,.34f);
+            yield return Walk(0,new V(23.96f,0,BenchRight.z),1.16f);
+            yield return Look(90,6,.28f);
             yield return Walk(0,BenchRight,1.26f,true);
             yield return new WaitForSeconds(.68f);
-            VerifyCity(CookieCount==3&&BenchLit(1)&&!BenchLit(0)&&!GiftReady,"one bench cannot release the lock");
-            yield return Walk(1,new V(23.84f,0,12.65f),1.8f);
-            yield return Walk(1,BenchLeft,1.6f,true);
-            yield return new WaitForSeconds(.54f);
-            VerifyCity(OnBothBenches&&!GiftReady&&Mathf.Abs(BenchDifference)>1,"uneven benches are locked");
-            if(check)yield return CityView("uneven",new V(20.56f,5.6f,16.2f),new V(26,3.2f,17));
-            demo[1].Share=true;yield return null;demo[1]=default;
-            yield return new WaitForSeconds(1.91f);
-            VerifyCity(GiftReady&&Stage==BenchStage&&Kg(0)==100&&Kg(1)==100,"level benches after an overhead pass");
-            if(check)yield return CityView("seats",new V(20.56f,5.6f,16.2f),new V(26,1.5f,17));
-            yield return Walk(0,GiftSpot(BenchStage),1.36f);
-            yield return new WaitForSeconds(.33f);
-            VerifyCity(GiftCount==2&&Stage==RelayStage,"bench gift");
-            yield return Walk(1,new V(23.76f,0,13.2f),1.24f);
+            VerifyCity(Stage==RelayStage&&CookieCount==3,"exit cookie after jumping out");
             yield return Rooftops(check);
             VerifyCity(CookieCount==5,"north gate and phone cookies");
             yield return Pair(new V(4.26f,0,63.95f),new V(4.22f,0,64.04f),3.65f);

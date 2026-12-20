@@ -108,7 +108,7 @@ i svg{display:none}
  <div id="veil"></div>
  <div id="stageWait" role="status" hidden><span>호스트가 구간을 선택하고 있어요</span></div>
 </figure>
-<footer>WASD 이동　Space 점프　F 펀치　B 나누기　G 구조　클릭 후 마우스 시점　C 시점 초기화</footer>
+<footer>WASD 이동　Space 점프　F 펀치　B 나누기　클릭 후 마우스 시점　C 시점 초기화</footer>
 <small>펀치로 15 kg 가져오기　·　친구에게 10 kg 나누기　·　음식 +20 kg　·　0 kg 사망</small>
 </section></main>
 <script>
@@ -206,6 +206,7 @@ function hud(fields){
  city=Boolean(count)
  $('section').classList.toggle('city',city)
  stageWait.hidden=fields[50]!=='1'
+ if(!stageWait.hidden)stageWait.firstElementChild.textContent=fields[51]==='1'?'호스트가 게임을 일시정지했어요':'호스트가 구간을 선택하고 있어요'
  showShot(fields)
  if(cinema)return
  document.querySelectorAll('i').forEach((el,i)=>{
@@ -235,9 +236,9 @@ function hud(fields){
    }
    $('#notice').hidden=t!=='0'||!notice
    $('#notice').textContent=decode(notice)
-   $('footer').textContent=help?'WASD 이동　Space 점프　클릭 시점　B 던지기　F 펀치　G 눕기　H 닫기':'클릭 시점　 H 조작법'
+   $('footer').textContent=help?'WASD 이동　Space 점프　클릭 시점　B 던지기　F 펀치　H 닫기':'클릭 시점　 H 조작법'
    $('small').hidden=!help
-   $('small').textContent='G 눕기 / 일어서기 / 당기기　 C 방향 보기　 Esc 커서　 호스트 R 구간 재시도'
+   $('small').textContent='G 또는 우클릭 눕기 / 일어서기　 C 방향 보기　 Esc 커서　 호스트 R 구간 재시도'
    return
  }
  $('#goal').hidden=false

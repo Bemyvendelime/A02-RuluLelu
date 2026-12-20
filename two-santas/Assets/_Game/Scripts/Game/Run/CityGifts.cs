@@ -10,16 +10,17 @@ namespace TwoSantas.Game
         int GiftCount=>finalShot||won?GiftTotal:Chapter(Stage);
         int LockTotal=>Stage switch
         {
-            FountainStage or BenchStage=>2,
+            FountainStage=>1,
             HotBridge or SeesawStage=>4,
             _=>3
         };
         int LockCount=>GiftReady||won||finalShot?LockTotal:Stage switch
         {
-            0 or FountainStage or PhoneStage=>0,
+            0 or PhoneStage=>0,
+            FountainStage=>0,
             1=>1,
             GateStage=>ParkLatched?2:1,
-            BenchStage=>1,
+            PitStage=>0,
             RelayStage=>RelayCharged?2:BothRoofs||RelayCaught?1:0,
             Inspection=>CookieCount==CookieTotal?2:1,
             HotBridge=>0,
@@ -88,10 +89,9 @@ namespace TwoSantas.Game
         {
             GiftReady=finalShot=wasNear=false;
             knock=LastMissTime=-10;
-            seated[0]=seated[1]=-1;
             ResetBalance();
             foreach(var camera in cams)camera.fieldOfView=66;
-            present.gameObject.SetActive(true);
+            present.gameObject.SetActive(Stage!=FountainStage);
             burst.gameObject.SetActive(false);
         }
         void SolveGift()
@@ -127,7 +127,8 @@ namespace TwoSantas.Game
         {
             if(won)return;
             bool pickup=Cutscene&&ShotTime<.5f;
-            bool show=!finalShot||pickup;
+            // The previous gift still opens during the first half-second of the plaza shot.
+            bool show=pickup||!finalShot&&Stage!=FountainStage;
             present.gameObject.SetActive(show);
             burst.gameObject.SetActive(pickup||finalShot);
             if(pickup||finalShot)
@@ -148,9 +149,10 @@ namespace TwoSantas.Game
             float open=pickup?1:GiftReady?Mathf.SmoothStep(0,1,(Time.time-released)*3.5f):0;
             float rattle=Mathf.Clamp01(1-(Time.time-knock)*2.3f)*Mathf.Sin((Time.time-knock)*55);
             int location=GiftSteps[pickup?GiftCount-1:Chapter(Stage)];
-            float angle=location==BenchStage||location==Descent?135:(location==Inspection||location==SeesawStage)?-45:90;
+            float angle=location==FountainStage||location==Descent?135:(location==Inspection||location==SeesawStage)?-45:90;
             float bob=Mathf.Sin(Time.unscaledTime*3);
-            present.position=GiftSpot(location)+V.up*(.14f+open*.14f+.044f*bob+p*.88f);
+            V basePoint=GiftSpot(location);
+            present.position=basePoint+V.up*(.14f+open*.14f+.044f*bob+p*.88f);
             present.rotation=Quaternion.Euler(0,angle+8*bob+7*rattle+p*128,4*rattle);
             present.localScale=V.one*(1+.18f*Mathf.Sin(p*Mathf.PI)-Mathf.SmoothStep(0,1,p*p));
             lid.localPosition=V.up*(.73f+.055f*open+.98f*p);
@@ -159,8 +161,8 @@ namespace TwoSantas.Game
             padlock.localScale=V.one*(1-open*open);
         }
 
-        // Pause physics, heat and elapsed time for both players. Only the dolly,
-        // ribbons and UI use the unscaled clock; no inputs survive the transition.
+        // The broken slab needs a short physics window for the actual fall.
+        // Both players lose input during every shot.
         void BeginShot(V at)
         {
             Debug.Log($"City complete {GiftCount+1} {CityTitle} {Kg(0):F1}/{Kg(1):F1} kg at {CityElapsed:F1}s frame {Time.frameCount}");
@@ -168,12 +170,13 @@ namespace TwoSantas.Game
             Cutscene=true;
             ShotTime=0;
             normalRate=Time.timeScale;
-            Time.timeScale=0;
+            Time.timeScale=Stage==FountainStage?normalRate*.65f:0;
             link?.SetCutscene(true);
             music.PlayOneShot(ring,.85f);
             burst.position=at;
             for(int i=0;i<2;i++)
             {
+                actors[i].GetComponent<SantaVisual>().Cheer(finalShot);
                 eyes[i]=cams[i].transform.position;
                 views[i]=cams[i].transform.rotation;
                 controls[i].next=default;
@@ -190,6 +193,11 @@ namespace TwoSantas.Game
         {
             float before=ShotTime;
             ShotTime+=Time.captureFramerate>0?1f/Time.captureFramerate:Time.unscaledDeltaTime;
+            if(Stage==PitStage&&before<.95f)
+            {
+                PoseBurrow(ShotTime);
+                if(ShotTime>=.95f)Time.timeScale=0;
+            }
             if(Stage==HotBridge)
             {
                 if(before<.85f&&ShotTime>=.85f)music.PlayOneShot(collapseAudio,.83f);
@@ -229,12 +237,12 @@ namespace TwoSantas.Game
         void OnDisable()
         {
             if(Cutscene)Time.timeScale=normalRate;
-            if(stageMenu)Time.timeScale=menuRate;
+            else if(stageMenu)Time.timeScale=menuRate;
         }
 
         void FilmGift()
         {
-            if(ShotTime<.5f&&!won)
+            if(ShotTime<.5f&&!won&&Stage!=PitStage)
             {
                 for(int i=0;i<2;i++)
                 {
@@ -257,11 +265,17 @@ namespace TwoSantas.Game
             else switch(Stage)
             {
                 case FountainStage:
-                    // From the jump ruler, pull back to reveal the paired seats.
-                    eye=V.Lerp(Fountain+new V(-9.7f,1.08f,2.04f),new V(20.58f,5.57f,16.95f),t);
-                    look=V.Lerp(Fountain+new V(-4.12f,-.25f,0),new V(25.96f,1.43f,17),t);
-                    lens=52+15*t;
+                    // Establish the whole plaza. Let the hollow footfall give away the spot.
+                    eye=V.Lerp(new V(18.6f,5.3f,11.7f),new V(19.7f,4.1f,15.2f),t);
+                    look=V.Lerp(Fountain-V.up*.7f,Fountain-V.right*1.65f-V.up*1.16f,t);
+                    lens=67;
                     break;
+                case PitStage when ShotTime<1.25f:
+                    eye=Burrow+new V(-3.36f,4.76f,-1.47f);
+                    look=Burrow+new V(.2f,.48f-.63f*ShotTime,.2f);
+                    lens=55;
+                    break;
+                case PitStage:
                 case RelayStage:
                     eye=new V(38+5.1f*t,31.8f-2.85f*t,51.6f+4.6f*t);
                     look=V.Lerp(new V(34.2f,22,66.5f),new V(39.5f,22.9f,73.35f),t);
@@ -292,7 +306,7 @@ namespace TwoSantas.Game
             }
             foreach(var camera in cams)
             {
-                camera.cullingMask=finalShot?~0:~((1<<8)|(1<<9));
+                camera.cullingMask=finalShot||Stage==PitStage&&ShotTime<1.25f?~0:~((1<<8)|(1<<9));
                 camera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(look-eye));
                 camera.fieldOfView=lens-3*t;
             }

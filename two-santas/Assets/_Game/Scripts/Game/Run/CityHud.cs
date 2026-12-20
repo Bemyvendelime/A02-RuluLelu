@@ -25,15 +25,6 @@ namespace TwoSantas.Game
             markers[1].arrow=2;
             markers[0]=Project(CityTarget(viewer),118);
             if(string.IsNullOrEmpty(CityLabel(viewer)))markers[0].arrow=2;
-            if(Stage==BenchStage&&!GiftReady)
-            {
-                if(OnBothBenches)markers[0].arrow=2;
-                else if(!BenchLit(0)&&!BenchLit(1))
-                {
-                    markers[1]=Project(BenchTarget(1-BenchLane(viewer)),118);
-                    Separate(ref markers[1],markers[0],224);
-                }
-            }
             var partner=actors[1-viewer];
             var friend=Project(partner.Center+Vector3.up*(IsBelly(1-viewer)?.65f:Stage==CityRoute.Inspection&&!CargoLoaded&&Caller==1-viewer?2.43f:1.53f),82);
             Separate(ref friend,markers[0],192);
@@ -257,10 +248,10 @@ namespace TwoSantas.Game
             Type(new Rect(320,88,72,32),"H   닫기",15,Honey);
             Paint(new Rect(44,125,334,1),Track);
             Row(0,"WASD","이동","Space","점프");
-            Row(1,"클릭","시점 조작","Esc","커서 표시");
+            Row(1,"클릭","시점 조작","Esc","일시정지");
             Row(2,"Q / E","좌우 회전","C","방향 보기");
-            Row(3,"B","던지기","F","펀치");
-            Row(4,"G","눕기 / 일어서기 / 당기기");
+            Row(3,"B","점토 던지기","F","펀치");
+            Row(4,"G","눕기 / 일어서기");
             Row(5,"R","재시도","Shift + R","처음부터");
             if(Remote)Row(6,"L","연결 종료");
             else Row(6,"Tab","산타 전환","1 / 2","빨강 / 초록");

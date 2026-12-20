@@ -1,11 +1,21 @@
 using TwoSantas.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 namespace TwoSantas.Game
 {
     public sealed class GameRoot : MonoBehaviour
     {
+        static bool returningToTitle;
+
+        internal void ReturnToTitle()
+        {
+            // A direct practice launch should only skip the title on first load.
+            returningToTitle = true;
+            SceneManager.LoadScene(gameObject.scene.path);
+        }
+
         private GameObject arena;
         private PadWatcher pads;
 
@@ -17,7 +27,9 @@ namespace TwoSantas.Game
         {
             if (!playCourse) { ResetArena(); return; }
             enabled = false;
-            if (OpeningMenu.BypassForAutomation()) BeginCourse();
+            bool direct = !returningToTitle && OpeningMenu.BypassForAutomation();
+            returningToTitle = false;
+            if (direct) BeginCourse();
             else gameObject.AddComponent<OpeningMenu>().Initialize(BeginCourse);
         }
 

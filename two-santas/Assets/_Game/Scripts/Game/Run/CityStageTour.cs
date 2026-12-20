@@ -1,5 +1,7 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using static TwoSantas.Game.CityRoute;
 using V=UnityEngine.Vector3;
 
@@ -7,13 +9,66 @@ namespace TwoSantas.Game
 {
     public sealed partial class SnowRun
     {
+        // -fountain -pauseCheck exercises real input events and the title scene reload.
+        IEnumerator InspectPauseMenu()
+        {
+            ScreenshotFolder=System.IO.Path.Combine(Application.temporaryCachePath,"TwoSantasPause");
+            System.IO.Directory.CreateDirectory(ScreenshotFolder);
+            yield return new WaitForSecondsRealtime(.55f);
+            if(FrontEnd)
+            {
+                VerifyCity(FrontEnd.State==OpeningMenu.ScreenState.Title&&!stageMenu&&Stage==0&&
+                    GiftCount==0&&Time.timeScale==1&&Cursor.visible,"clean title after leaving");
+                yield return Snap("returned");
+                FrontEnd.BeginStory(false);
+                yield return null;
+                FrontEnd.Skip();
+                yield return null;
+                yield return null;
+                VerifyCity(!FrontEnd&&Playing&&Kg(0)==100&&Kg(1)==100,"restart after title");
+                yield return Snap("restarted");
+                Debug.Log("City pause check complete");
+                Application.Quit();
+                yield break;
+            }
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            var keyboard=InputSystem.AddDevice<Keyboard>();
+            IEnumerator Press(Key key)
+            {
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(key));
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                yield return null;
+            }
+            int level=Stage;
+            yield return Press(Key.Escape);
+            float stopped=clock;
+            yield return new WaitForSecondsRealtime(.18f);
+            VerifyCity(stageMenu&&pauseMenu&&Time.timeScale==0&&clock==stopped&&Cursor.visible,"Esc pauses play");
+            yield return Snap("paused");
+            yield return Press(Key.Escape);
+            VerifyCity(!stageMenu&&Stage==level&&Time.timeScale==1,"Esc resumes the same run");
+            yield return Press(Key.M);
+            VerifyCity(stageMenu&&!pauseMenu,"stage selection after resume");
+            yield return Press(Key.Escape);
+            VerifyCity(!stageMenu&&Stage==level,"Esc cancels stage selection");
+            yield return Press(Key.Escape);
+            yield return Press(Key.DownArrow);
+            VerifyCity(pauseMenu&&stageChoice==1,"select title");
+            yield return Snap("leave");
+            yield return Press(Key.Enter);
+            yield return new WaitForSecondsRealtime(3);
+            Debug.LogError("City failed to return to title");
+            Application.Quit();
+        }
+
         // Exercise the same pause, confirm, cancel and retry paths as the host.
         IEnumerator InspectStageMenu()
         {
             var red=new[]{100,80,80,80,80,100,80,80,150,150,150};
             var green=new[]{100,120,120,120,120,100,120,120,80,80,80};
-            var cookies=new[]{0,0,0,0,2,4,4,6,6,6,6};
-            var gifts=new[]{0,0,0,1,1,2,3,3,4,4,5};
+            var cookies=new[]{0,0,0,1,2,4,4,6,6,6,6};
+            var gifts=new[]{0,0,0,1,2,2,3,3,4,4,5};
             float speed=Time.timeScale;
             void CheckStart(int n)
             {
@@ -29,7 +84,7 @@ namespace TwoSantas.Game
             // Jump backwards as well as forwards, including across the broken span.
             VerifyCity(CityStageCount==red.Length,"stage menu coverage");
             foreach(int n in new[]{SeesawStage,Descent,HotBridge,Inspection,0,FountainStage,
-                                   RelayStage,1,PhoneStage,GateStage,BenchStage})
+                                   RelayStage,1,PhoneStage,GateStage,PitStage})
             {
                 OpenStageMenu();
                 VerifyCity(stageMenu&&stageChoice==Stage&&Time.timeScale==0,"menu opens on current stage");

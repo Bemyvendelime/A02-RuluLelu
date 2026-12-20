@@ -30,7 +30,7 @@ namespace TwoSantas.Game
             var v=santa.Body.linearVelocity;
             return v.x*v.x+v.z*v.z>.04f || (Mathf.Abs(v.y)>.5f&&(IslandCity||!Riding(santa,map.LiftY)));
         }
-        bool Playing => !stageMenu&&!Cutscene&&!won&&!expired&&transition<=0&&starved<0;
+        bool Playing => !FrontEnd&&!stageMenu&&!Cutscene&&!won&&!expired&&transition<=0&&starved<0;
         public int Stage {get; private set;}
         internal bool IslandCity { get; set; }
         WinterCourse map;
@@ -93,12 +93,16 @@ namespace TwoSantas.Game
             cams[0].gameObject.AddComponent<AudioListener>();
             NewRun();
             var args=Environment.GetCommandLineArgs();
-            if(IslandCity&&Array.IndexOf(args,"-seesaw")>=0)
+            if(IslandCity&&Array.IndexOf(args,"-pauseCheck")>=0)StartCoroutine(InspectPauseMenu());
+            if(FrontEnd)return;
+            bool startFountain=Array.IndexOf(args,"-fountain")>=0;
+            if(IslandCity&&(startFountain||Array.IndexOf(args,"-seesaw")>=0))
             {
                 // Flush parenting of newly created rigidbodies before the first
                 // checkpoint warp. Otherwise the crossing wins on physics tick one.
                 Physics.SyncTransforms();
-                StartAtSeesaw();
+                if(startFountain)SelectStage(CityRoute.FountainStage);
+                else StartAtSeesaw();
             }
             if(IslandCity&&(OpeningMenu.TakeStageShortcut()||Array.IndexOf(args,"-stageMenu")>=0))OpenStageMenu();
             bool survival=Array.IndexOf(args,"-santaSurvival")>=0;
@@ -167,7 +171,6 @@ namespace TwoSantas.Game
             ResetRoom();
         }
         Material sky;
-        readonly float[] nextPull={0,0};
         readonly float[] followFraction={1,1};
         int focus;
         public int LocalPlayerIndex=>focus;
@@ -217,6 +220,7 @@ namespace TwoSantas.Game
             if(IslandCity)
             {
                 BuildGifts();
+                BuildLanding();
                 BuildClues();
                 BuildRelayArt();
                 BuildCondenser();
@@ -229,14 +233,20 @@ namespace TwoSantas.Game
                 MakeHoist(CityRoute.HoistBase,V.forward,CityRoute.HighPad.y);
             }
         }
+        // Only the new sunken chamber is a legal place below the street.
+        bool AboveSunkenFloor(V p)=>Stage>=CityRoute.PitStage&&p.y>-1.25f&&
+            Mathf.Abs(p.x-CityRoute.Burrow.x)<CityRoute.BurrowX+.14f&&
+            Mathf.Abs(p.z-CityRoute.Burrow.z)<CityRoute.BurrowZ+.14f;
+        int PitSlot(int i)=>checkpoint[0]>checkpoint[1]?1-i:i;
         V SpawnAt(int i)
         {
             if(!IslandCity)return map.start+new V(i==0?-.58f:.58f,0,i==0?0:1.55f);
+            if(Stage==CityRoute.PitStage)return CityRoute.Spawn(Stage,PitSlot(i));
             if(Stage==selectedStart)
             {
                 float side=i==0?1:-1;
                 if(Stage==1)return CityRoute.Switch+new V(-2.65f,.1f,side*.95f);
-                if(Stage==CityRoute.FountainStage)return CityRoute.Fountain+new V(-7.3f,-2.31f,side*1.12f);
+                if(Stage==CityRoute.FountainStage)return CityRoute.Burrow+new V(-.65f,.1f,side*2.52f);
                 if(Stage==CityRoute.PhoneStage)return CityRoute.Phone+new V(3.8f,-4.01f,side*.95f);
                 if(Stage==CityRoute.Inspection)return CityRoute.Pad(1-i)-CityRoute.Forward*3.2f+V.up*.1f;
             }
@@ -271,15 +281,17 @@ namespace TwoSantas.Game
             for(int i=0;i<2;i++)
             {
                 foodGain[i]=foodUntil[i]=0;
-                nextPull[i]=0;
                 controls[i].next=default;
                 followFraction[i]=1;
                 yaw[i]=IslandCity?CityRoute.Heading(Stage):(i==0?6:-145);
+                if(IslandCity&&Stage==selectedStart&&Stage==CityRoute.FountainStage)yaw[i]=i==0?159:24;
+                if(IslandCity&&Stage==CityRoute.PitStage)yaw[i]=PitSlot(i)==0?159:0;
                 pitch[i]=IslandCity?CityRoute.Tilt(Stage):(i==0?4:6);
                 var a=actors[i];
                 a.SetState(SantaState.Normal);
                 a.Body.rotation=Quaternion.identity;
                 a.Teleport(SpawnAt(i));
+                a.GetComponent<SantaVisual>().ResetMotion();
                 a.Face(Quaternion.Euler(0,yaw[i],0)*V.forward);
                 map.lit[i]=false;
             }
@@ -288,7 +300,7 @@ namespace TwoSantas.Game
         }
         void FixedUpdate()
         {
-            if(!map||stageMenu||Cutscene||starved>=0||won||expired)return;
+            if(!map||FrontEnd||stageMenu||Cutscene||starved>=0||won||expired)return;
             if(IslandCity)
             {
                 if(Playing&&started)
@@ -361,22 +373,6 @@ namespace TwoSantas.Game
             music.PlayOneShot(fall);
             return true;
         }
-        void Pull(int i)
-        {
-            var friend=actors[1-i];var me=actors[i];
-            V delta=friend.Center-me.Center;
-            if(Time.time<nextPull[i]||delta.magnitude>4.8f||delta.sqrMagnitude<.1f)return;
-            if(!IslandCity && V.Dot(Quaternion.Euler(pitch[i],yaw[i],0)*V.forward,delta.normalized)<.58f)return;
-            var hand=me.Center+V.up*.55f;
-            var aboveFriend=new V(friend.Center.x,hand.y,friend.Center.z);
-            if(IslandCity ? Physics.Linecast(hand,aboveFriend,1)||Physics.Linecast(aboveFriend,friend.Center,1)
-                          : Physics.Linecast(hand,friend.Center+V.up*.5f,1))return;
-            nextPull[i]=Time.time+1.15f;
-            var v=-delta;v.y=0;
-            friend.Assist(V.ClampMagnitude(v*1.7f,7)+V.up*Mathf.Sqrt(40*(Mathf.Max(0,-delta.y)+1.55f)));
-            me.GetComponent<SantaVisual>().Swing();
-            music.PlayOneShot(ring,.7f);
-        }
         void FreeMouse()
         {
             Cursor.lockState=CursorLockMode.None;
@@ -385,13 +381,9 @@ namespace TwoSantas.Game
         void OnApplicationFocus(bool hasFocus){if(!hasFocus)FreeMouse();}
         void Update()
         {
-            if(Cutscene)
-            {
-                if(Keyboard.current?.escapeKey.wasPressedThisFrame==true)FreeMouse();
-                TickShot();
-                return;
-            }
+            if(FrontEnd)return;
             if(IslandCity&&!tour&&ReadStageMenu())return;
+            if(Cutscene){TickShot();return;}
             // A punch can have depleted the target during the last physics tick.
             if(Playing)CheckDeath();
             var keys=Keyboard.current;
@@ -403,7 +395,7 @@ namespace TwoSantas.Game
             if(keys!=null)
             {
                 if(keys.hKey.wasPressedThisFrame)help=!help;
-                if(keys.escapeKey.wasPressedThisFrame)FreeMouse();
+                if(!IslandCity&&keys.escapeKey.wasPressedThisFrame)FreeMouse();
                 if(!tour)SelectSanta(keys,remote);
                 if(keys.rKey.wasPressedThisFrame){if(won||expired||keys.leftShiftKey.isPressed||keys.rightShiftKey.isPressed)NewRun();else ResetRoom();}
                 if(!tour)
@@ -444,12 +436,7 @@ namespace TwoSantas.Game
                 actors[i].LookHeading=heading*V.forward;
                 if(Playing)
                 {
-                    if(f.Grab)
-                    {
-                        if(IslandCity && (IsBelly(i) || actors[i].Feet.y < actors[1-i].Feet.y + .75f))
-                            ToggleBelly(i);
-                        else Pull(i);
-                    }
+                    if(IslandCity&&f.Grab)ToggleBelly(i);
                     if(IslandCity && f.Share)Toss(i);
                     else if(f.Share&&pool.TryShare(actors[i].Id))
                     {
@@ -489,7 +476,7 @@ namespace TwoSantas.Game
                 for(int i=0;i<2;i++)
                     if(actors[i].Feet.y<=SeaLevel&&BridgeFeet(i).z> -2)RescueSwimmer(i);
             foreach(var a in actors)
-                if(IslandCity ? a.Feet.y<-.55f : a.Feet.y< -9f||Mathf.Abs(a.Feet.z)>35||Mathf.Abs(a.Feet.x)>35)
+                if(IslandCity ? a.Feet.y<-.55f&&!AboveSunkenFloor(a.Feet) : a.Feet.y< -9f||Mathf.Abs(a.Feet.z)>35||Mathf.Abs(a.Feet.x)>35)
                 {ResetRoom();music.PlayOneShot(thump);return;}
             if(IslandCity)return;
             for(int j=0;j<2;j++)
@@ -518,11 +505,12 @@ namespace TwoSantas.Game
                 return;
             }
             if(view.orthographic)view.orthographic=false;
-            float tilt=pitch[who]+11f*Mathf.Cos(pitch[who]*Mathf.Deg2Rad);
+            float pit=IslandCity?BurrowView(who):0;
+            float tilt=pitch[who]+(11f+26f*pit)*Mathf.Cos(pitch[who]*Mathf.Deg2Rad);
             var rotation=Quaternion.Euler(tilt,yaw[who],0);
             float kick=shake*.32f*Mathf.Sin(Time.time*95);
-            V pivot=actors[who].transform.position+V.up*(.63f+kick);
-            V offset=rotation*ShoulderOffset;
+            V pivot=actors[who].transform.position+V.up*(.63f+kick+.32f*pit);
+            V offset=rotation*(ShoulderOffset+V.back*(1.26f*pit));
             float distance=offset.magnitude;
             float clear=1;
             if(Physics.SphereCast(pivot,.18f,offset/distance,out var hit,distance,1<<0,QueryTriggerInteraction.Ignore))
@@ -539,9 +527,12 @@ namespace TwoSantas.Game
         }
         void LateUpdate()
         {
+            if(FrontEnd){FrameLanding(FrontEnd.FlightTime);return;}
             shake=Mathf.Max(0,shake-Time.deltaTime);
             if(IslandCity)
             {
+                for(int i=0;i<2;i++)
+                    actors[i].GetComponent<SantaVisual>().Warm(HeatActive && HeatSeconds>CityRoute.WarningSeconds && !InShade(i));
                 StepClues();
                 StepRelayArt();
                 StepCondenser();
@@ -566,7 +557,7 @@ namespace TwoSantas.Game
         }
         void OnDestroy()
         {
-            if(IslandCity)DisposeHeatSky();
+            if(IslandCity){DisposeLanding();DisposeHeatSky();}
             FreeMouse(); if(sky)Destroy(sky); link?.Dispose();
             DisposeGuestCapture();
             if(tap)Destroy(tap); if(ring)Destroy(ring); if(thump)Destroy(thump);
@@ -574,6 +565,7 @@ namespace TwoSantas.Game
             if(bellySpring)Destroy(bellySpring);
             if(gearMotor)Destroy(gearMotor.clip);
             if(collapseAudio)Destroy(collapseAudio);
+            if(hollow)Destroy(hollow);
             if(splashAudio)Destroy(splashAudio);
             if(steelSpring)Destroy(steelSpring);
             if(IslandCity){ClearClues();DisposeDials();}

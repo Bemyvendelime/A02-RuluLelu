@@ -11,6 +11,24 @@ namespace TwoSantas.Game
         internal static readonly V Switch = new V(6.42f,.02f,6.8f);
         internal static readonly V Gate = new V(9.79f,.11f,6.8f);
         internal static readonly V Fountain = new V(30.98f,2.41f,16.8f);
+        internal static readonly V Burrow=new V(24.62f,.01f,16.8f);
+        internal const float BurrowX=1.21f,BurrowZ=1.56f;
+        internal static bool OverOpening(V p)=>Mathf.Abs(p.x-Burrow.x)<BurrowX&&Mathf.Abs(p.z-Burrow.z)<BurrowZ;
+
+        // The capsule's rounded foot would otherwise turn the sharp lip into a ramp.
+        // Only constrain outward motion until the soles have actually cleared the paving.
+        internal static V InsidePit(V feet,float radius,V velocity)
+        {
+            float Limit(float offset,float extent,float speed)
+            {
+                float gap=extent-radius-Mathf.Sign(speed)*offset;
+                return Mathf.Sign(speed)*Mathf.Min(Mathf.Abs(speed),Mathf.Max(0,gap)/Time.fixedDeltaTime);
+            }
+            V d=feet-Burrow;
+            velocity.x=Limit(d.x,BurrowX,velocity.x);
+            velocity.z=Limit(d.z,BurrowZ,velocity.z);
+            return velocity;
+        }
         internal static readonly V Phone = new V(6.06f,4.13f,64.04f);
         internal static readonly V Arm = new V(-43.7f,0,98.42f);
         internal static readonly V Arch = new V(-83.7f,7.66f,138.42f);
@@ -27,7 +45,7 @@ namespace TwoSantas.Game
         internal static readonly V WeighIn = Arm-Forward*5.4f;
         internal static V Pad(int lane)=>WeighIn+Across*(lane==0?-1.36f:1.36f);
         internal const int LightLoad=80, CargoTarget=150, CookieKg=5;
-        internal const int GateStage=2, FountainStage=3, BenchStage=4, RelayStage=5, PhoneStage=6;
+        internal const int GateStage=2, FountainStage=3, PitStage=4, RelayStage=5, PhoneStage=6;
         internal const int Inspection=7, HotBridge=8, SeesawStage=9, Descent=10;
         internal static readonly V Rock=new V(23.64f,.98f,6.05f);
         internal static readonly V BenchLeft=new V(26.69f,.82f,12.65f);
@@ -43,7 +61,7 @@ namespace TwoSantas.Game
 
         // Only the last challenge of a chapter gives a present. Earlier
         // mechanisms feed that same physical lock without interrupting play.
-        internal static readonly int[] GiftSteps={GateStage,BenchStage,RelayStage,Inspection,SeesawStage,Descent};
+        internal static readonly int[] GiftSteps={GateStage,FountainStage,RelayStage,Inspection,SeesawStage,Descent};
         internal static int Chapter(int step)
         {
             for(int n=0;n<GiftSteps.Length;n++)if(step<=GiftSteps[n])return n;
@@ -52,7 +70,7 @@ namespace TwoSantas.Game
         internal static V GiftSpot(int step)=>GiftSteps[Chapter(step)] switch
         {
             GateStage=>Rock,
-            BenchStage=>new V(24.31f,.07f,21.65f),
+            FountainStage=>Burrow+new V(.45f,-.4f,.58f),
             RelayStage=>RoofBox,
             Inspection=>Arm+Forward*3,
             SeesawStage=>Crest+Forward*2.2f,
@@ -62,7 +80,7 @@ namespace TwoSantas.Game
         internal const float WarningSeconds=3;
         internal static readonly V[] Cookies = {
             new V(16.2f,.08f,7.18f),       // palm walk
-            new V(23.76f,.08f,16.8f),      // fountain approach
+            new V(23.96f,.08f,13.04f),      // fountain approach
             BenchRight,                     // bench on the exit side
             new V(32.12f,.02f,40.35f),      // north path just inside the park railings
             new V(5.11f,.04f,58.26f),       // footpath before the phone booth
@@ -81,7 +99,7 @@ namespace TwoSantas.Game
                 case 0: case 1: return Scale(i)+V.up*.105f;
                 case 2: return Switch+new V(-1.05f,.12f,side*.94f);
                 case 3: return new V(13,.08f,7.2f+side*.88f);
-                case BenchStage: return new V(23.75f,.12f,16.8f+side*1.08f);
+                case PitStage: return Burrow+(i==0?new V(-.52f,.1f,2.42f):new V(-.13f,-.92f,-.24f));
                 case RelayStage: return HoistBase+new V(side*.76f,.09f,-3.6f);
                 case PhoneStage: return new V(33+side,.1f,55);
                 case Inspection: return new V(5+side, .09f,61.9f);
@@ -92,7 +110,7 @@ namespace TwoSantas.Game
         }
         internal static float Heading(int stage)=>stage switch
         {
-            3=>60, BenchStage=>90, RelayStage=>0, PhoneStage=>-85, Inspection=>-54, HotBridge or SeesawStage=>-45, Descent=>135, _=>90
+            3=>60, PitStage=>90, RelayStage=>0, PhoneStage=>-85, Inspection=>-54, HotBridge or SeesawStage=>-45, Descent=>135, _=>90
         };
         internal static float Tilt(int stage)=>stage<=1?8:stage==HotBridge?-5:stage>=SeesawStage?5:-2;
         internal static float Distance(V a,V b)

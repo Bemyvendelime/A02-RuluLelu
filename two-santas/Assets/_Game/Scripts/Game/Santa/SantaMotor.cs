@@ -19,11 +19,12 @@ namespace TwoSantas.Game
             Vector3 current = santa.Body.linearVelocity;
             velocity.y = current.y;
             bool roll = santa.CanRoll;
+            bool inPit = santa.Pool.IsCity && santa.Feet.y < -.04f && CityRoute.OverOpening(santa.Feet);
             Vector3 normal = Vector3.up;
             bool grounded = (roll || santa.FixedInput.Jump) && Grounded(santa, out normal);
             if (roll)
                 velocity = Roll(current, input, santa.Mass, tuning.move, grounded, normal, santa.Pool.IsCity);
-            else if (santa.Pool.IsCity && !santa.FixedInput.Jump && input.sqrMagnitude > .01f && Mathf.Abs(current.y) < .45f)
+            else if (santa.Pool.IsCity && !inPit && !santa.FixedInput.Jump && input.sqrMagnitude > .01f && Mathf.Abs(current.y) < .45f)
                 StepKerb(santa, input.normalized, input.magnitude * stats.MoveSpeed * tuning.move * Time.fixedDeltaTime);
             if (!santa.Pool.IsSurvival && santa.Mass == 0)
                 velocity.y = tuning.rise;
@@ -35,6 +36,7 @@ namespace TwoSantas.Game
                 if (santa.Pool.IsCity) velocity.y += tuning.gravity * Time.fixedDeltaTime * .5f;
             }
 
+            if (inPit) velocity = CityRoute.InsidePit(santa.Feet, santa.Capsule.radius, velocity);
             santa.Body.linearVelocity = velocity;
         }
 

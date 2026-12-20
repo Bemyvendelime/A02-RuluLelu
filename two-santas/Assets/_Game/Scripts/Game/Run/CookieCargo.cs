@@ -37,6 +37,7 @@ namespace TwoSantas.Game
                     var p=actors[i].Feet;
                     if(Mathf.Abs(p.y-target.y)>.42f||Distance(p,target)>(k==4?1.22f:.96f))continue;
                     map.TakeFood(k);
+                    actors[i].GetComponent<SantaVisual>().Snack();
                     map.SaveFood();
                     music.PlayOneShot(tap,.85f);
                     Announce(CookieCount==CookieTotal?"쿠키를 모두 찾았다!":$"{CookieNames[k]} 쿠키  ·  {CookieCount}/{CookieTotal}");
@@ -61,7 +62,7 @@ namespace TwoSantas.Game
         float Excess(int i)=>Kg(i)-(AssignedLane(i)==0?LightLoad:CargoTarget-CookieKg*CookieTotal);
         float CityTransferLimit(int sender)
         {
-            if(AtBalance||OnBothBenches)
+            if(AtBalance||Stage==PitStage&&BurrowPair)
             {
                 float half=(Kg(sender)-Kg(1-sender))*.5f;
                 if(half>0)return Mathf.Min(half,MassPool.ThrowKg);

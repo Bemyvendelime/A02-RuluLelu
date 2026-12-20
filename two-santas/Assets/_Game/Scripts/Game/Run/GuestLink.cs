@@ -178,7 +178,7 @@ namespace TwoSantas.Game
                     hud+=FormattableString.Invariant($",{HeatSeconds:0.000},{(InShade(1)?1:0)},{CityElapsed:0.0}");
                     hud+=FormattableString.Invariant($",{GiftCount},{(shot?1:0)},{ShotTime:0.000},{(shot?Field(PreviewTitle):"")},{(GiftReady?1:0)}");
                     // Optional field 50. End-of-frame capture keeps running during the host pause.
-                    hud+=$",{LockCount},{LockTotal},{(stageMenu?1:0)}";
+                    hud+=$",{LockCount},{LockTotal},{(stageMenu?1:0)},{(pauseMenu?1:0)}";
                 }
                 CaptureGuestFrame(session,hud);
             }

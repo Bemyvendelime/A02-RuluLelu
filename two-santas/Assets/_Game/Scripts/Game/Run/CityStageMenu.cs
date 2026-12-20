@@ -9,11 +9,11 @@ namespace TwoSantas.Game
     {
         static readonly string[] StageNames={
             "횡단보도 · 체중 나누기","공원 입구 · 쇠 발판","철문 통과",
-            "분수대 · 높이 눈금","공원 벤치 · 저울","두 지붕 사이",
+            "분수 광장 · 희미한 소리","구덩이 탈출","두 지붕 사이",
             "전화 부스 · 배 점프","해안 검문소","폭염 속 대교",
             "시소와 크레인","내리막 · 마지막 저울"
         };
-        bool stageMenu,menuHadLock;
+        bool stageMenu,pauseMenu,menuHadLock;
         float menuRate;
         int stageChoice,selectedStart=-1;
         Vector2 lastPointer;
@@ -31,7 +31,7 @@ namespace TwoSantas.Game
             won=expired=help=false;
             shake=clock=0;
             map.ResetFood();
-            int picked=n>=Inspection?CookieTotal:n>=RelayStage?4:n>=BenchStage?2:0;
+            int picked=n>=Inspection?CookieTotal:n>=RelayStage?4:n>=PitStage?2:n>=FountainStage?1:0;
             for(int k=0;k<picked;k++)map.TakeFood(k);
             if(n==0||n==RelayStage)pool.Restore(100,100);
             else if(n>=HotBridge)pool.Restore(150,80);
@@ -39,7 +39,6 @@ namespace TwoSantas.Game
             SaveCheckpoint();
             ResetRoom();
             started=true;
-            if(n==FountainStage)yaw[0]=yaw[1]=90;
             if(n==PhoneStage)yaw[0]=yaw[1]=-90;
             SyncCityGuestView();
         }
@@ -55,10 +54,11 @@ namespace TwoSantas.Game
             Vector2 p=Mouse.current.position.ReadValue()/scale;
             return new Vector2(p.x,h-p.y);
         }
-        void OpenStageMenu()
+        void OpenStageMenu(bool pause=false)
         {
-            if(stageMenu||Cutscene)return;
-            stageChoice=Stage;
+            if(stageMenu||Cutscene&&!pause)return;
+            pauseMenu=pause;
+            stageChoice=pause?0:Stage;
             stageMenu=true;
             craneInput=default;
             if(gearMotor)gearMotor.Stop();
@@ -74,11 +74,11 @@ namespace TwoSantas.Game
         void CloseStageMenu(bool jump)
         {
             if(!stageMenu)return;
-            stageMenu=false;
+            stageMenu=pauseMenu=false;
             Time.timeScale=menuRate;
             if(jump)SelectStage(stageChoice);
             else if(siren&&HeatActive)siren.UnPause();
-            link?.SetCutscene(false);
+            link?.SetCutscene(Cutscene);
             if(!tour&&(jump||menuHadLock))
             {
                 Cursor.lockState=CursorLockMode.Locked;
@@ -93,15 +93,23 @@ namespace TwoSantas.Game
             Vector2 p=MenuPointer(out float w,out float h);
             bool clicked=Mouse.current?.leftButton.wasPressedThisFrame==true;
             bool toggle=keys?.mKey.wasPressedThisFrame==true;
+            bool escape=keys?.escapeKey.wasPressedThisFrame==true;
             if(!stageMenu)
             {
+                if(escape){OpenStageMenu(true);return true;}
+                if(Cutscene)return false;
                 if(!toggle&&!(clicked&&Cursor.lockState!=CursorLockMode.Locked&&StageButton(w).Contains(p)))return false;
                 OpenStageMenu();
                 return true;
             }
-            if(toggle||keys?.escapeKey.wasPressedThisFrame==true)
+            if(escape||toggle&&!pauseMenu)
             {
                 CloseStageMenu(false);
+                return true;
+            }
+            if(pauseMenu)
+            {
+                ReadPauseMenu(keys,p,w,h,clicked);
                 return true;
             }
             if(keys!=null)
@@ -130,6 +138,57 @@ namespace TwoSantas.Game
             return true;
         }
 
+        static Rect PauseCell(float w,float h,int row)
+            =>new Rect(w*.5f-201,h*.5f-57+row*65,402,54);
+
+        void ReadPauseMenu(Keyboard keys,Vector2 pointer,float w,float h,bool clicked)
+        {
+            bool confirm=false;
+            if(keys!=null)
+            {
+                if(keys.upArrowKey.wasPressedThisFrame||keys.downArrowKey.wasPressedThisFrame||
+                    keys.tabKey.wasPressedThisFrame)stageChoice=1-stageChoice;
+                confirm=keys.enterKey.wasPressedThisFrame||keys.numpadEnterKey.wasPressedThisFrame;
+            }
+            if(clicked||pointer!=lastPointer)
+            {
+                lastPointer=pointer;
+                for(int i=0;i<2;i++)
+                {
+                    if(!PauseCell(w,h,i).Contains(pointer))continue;
+                    stageChoice=i;
+                    confirm|=clicked;
+                    break;
+                }
+            }
+            if(!confirm)return;
+            if(stageChoice==0){CloseStageMenu(false);return;}
+
+            // Reload the city to discard checkpoints, disconnect guests and recreate the title cast.
+            menuRate=normalRate=1;
+            FreeMouse();
+            GetComponent<GameRoot>().ReturnToTitle();
+        }
+
+        void DrawPauseMenu(float w,float h)
+        {
+            float x=w*.5f,y=h*.5f;
+            Paint(new Rect(x-230,y-158,460,316),Cream);
+            Paint(new Rect(x-230,y-158,460,76),Ink);
+            GiftIcon(x-183,y-120,1.12f);
+            Type(new Rect(x-155,y-146,110,52),"일시정지",25,Cream);
+            Type(new Rect(x+36,y-146,170,52),"Esc   계속하기",16,Honey);
+            for(int i=0;i<2;i++)
+            {
+                Rect cell=PauseCell(w,h,i);
+                bool selected=stageChoice==i;
+                Paint(cell,selected?(i==0?Pine:Ruby):new Color32(231,225,204,255));
+                Type(cell,i==0?"계속하기":"타이틀로 나가기",21,selected?Cream:Ink);
+            }
+            string note=link!=null?"나가면 진행 중인 게임과 친구 연결이 종료돼요":"타이틀로 나가면 현재 진행 상황은 저장되지 않아요";
+            Type(new Rect(x-220,y+84,440,44),note,16,Pine,false);
+        }
+
         void DrawStageButton(float w)
         {
             Rect b=StageButton(w);
@@ -142,6 +201,7 @@ namespace TwoSantas.Game
             float x=w*.5f,y=h*.5f;
             GUI.DrawTexture(new Rect(0,0,w,h),pill,ScaleMode.StretchToFill,true,0,
                 new Color(.01f,.025f,.024f,.60f),0,0);
+            if(pauseMenu){DrawPauseMenu(w,h);return;}
             Paint(new Rect(x-385,y-265,770,530),Cream);
             Paint(new Rect(x-385,y-265,770,80),Ink);
             GiftIcon(x-333,y-225,1.12f);

@@ -8,7 +8,7 @@ namespace TwoSantas.Game
     public sealed partial class SnowRun
     {
         static readonly string[] Districts={
-            "마주 선 저울","잠든 철판","바늘구멍","분수의 물결","한 쌍의 벤치",
+            "마주 선 저울","잠든 철판","바늘구멍","분수 광장의 울림","구덩이 탈출",
             "두 지붕 사이","전화 부스 위로","해안 검문소","폭염 속 대교","끊어진 대교","돌아온 저울"
         };
         int CityStageCount=>Districts.Length;
@@ -62,8 +62,7 @@ namespace TwoSantas.Game
             if(Stage!=Inspection)Caller=-1;
             BrakeRider=-1;
             RelayCaught=RelayCharged=pressHeld=false;
-            benchSettle=0;
-            fountainWinner=-1;
+            ResetBurrow();
             if(Stage!=RelayStage)roofCheckpoint=false;
             ResetHoists();
             ResetGifts();
@@ -99,27 +98,6 @@ namespace TwoSantas.Game
                     actors[i].Teleport(Gate-V.right*.91f+V.up*.06f);
             }
         }
-        // The ruler's lower red edge is the switch. Use the same sample for
-        // the visible height and the trigger, including jumps past the rim.
-        int fountainWinner=-1;
-        float fountainFlashUntil;
-        const float RedBandHalfHeight=.038f;
-        static float FountainHeight(V feet)=>Distance(feet,Fountain)<7.8f
-            ? Mathf.Clamp(feet.y,0,Fountain.y) : 0;
-        void CheckFountain(int i,V feet)
-        {
-            if(FountainHeight(feet)<Fountain.y-RedBandHalfHeight)return;
-            fountainWinner=i;
-            fountainFlashUntil=Time.time+1.15f;
-            AdvanceMechanism();
-            Announce("양쪽 벤치에 저울이 나타났다");
-        }
-
-        float benchSettle;
-        bool OnBothBenches=>Stage==BenchStage&&!GiftReady&&seated[0]>=0&&seated[1]>=0;
-        float BenchDifference=>OnBothBenches?Kg(seated[0])-Kg(seated[1]):0;
-        readonly int[] seated={-1,-1};
-        bool BenchLit(int lane)=>Stage>BenchStage||Stage==BenchStage&&(GiftReady||seated[lane]>=0);
         float LastMissTime {get;set;}=-10;
 
         int RiderAt(V target,float radius,float height)
@@ -133,18 +111,6 @@ namespace TwoSantas.Game
             return -1;
         }
         bool Standing(int i)=>Physics.Raycast(actors[i].Feet+V.up*.055f,V.down,.15f,1,QueryTriggerInteraction.Ignore);
-        void CheckBenches()
-        {
-            for(int lane=0;lane<2;lane++)
-            {
-                int rider=RiderAt(lane==0?BenchLeft:BenchRight,1.16f,.15f);
-                if(rider!=seated[lane])music.PlayOneShot(rider<0?thump:tap,.6f);
-                seated[lane]=rider;
-            }
-            bool level=OnBothBenches&&!ThrowPending&&Mathf.Abs(BenchDifference)<.01f;
-            benchSettle=level?benchSettle+Time.fixedDeltaTime:0;
-            if(benchSettle>=.32f)SolveGift();
-        }
         bool OnPlate(int i,V pos,float radius)
         {
             var p=actors[i].Feet;
@@ -165,7 +131,11 @@ namespace TwoSantas.Game
             SetFixtures(false);
             if(!started||!Playing)return;
             if(Stage==SeesawStage&&!GiftReady)StepSeesaw();
-            if(Stage==BenchStage&&!GiftReady)CheckBenches();
+            if(Stage==FountainStage||Stage==PitStage)
+            {
+                StepBurrow();
+                return;
+            }
             if(Stage==RelayStage)CheckRelay();
             if(Stage==Descent&&!RoadOpen)
             {
@@ -181,9 +151,6 @@ namespace TwoSantas.Game
                 {
                     case GateStage:
                         if(pressHeld)PassGate(i,p);
-                        break;
-                    case FountainStage:
-                        CheckFountain(i,p);
                         break;
                     case PhoneStage:
                         if(Time.time<bouncedUntil[i]&&Mathf.Abs(p.x-Phone.x)<1.16f&&
@@ -280,15 +247,6 @@ namespace TwoSantas.Game
             V d=CityTarget(viewer)-actors[viewer].Feet;
             return Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg;
         }
-        int BenchLane(int viewer)
-        {
-            // Point at the remaining seat regardless of which Santa arrived first.
-            if(seated[0]<0&&seated[1]<0)return 1-viewer;
-            if(seated[0]<0)return 0;
-            if(seated[1]<0)return 1;
-            return seated[0]==viewer?1:0;
-        }
-        static V BenchTarget(int lane)=>(lane==0?BenchLeft:BenchRight)+V.up*2.05f;
 
         V CityTarget(int i)
         {
@@ -296,7 +254,8 @@ namespace TwoSantas.Game
             if(Stage==RelayStage&&!GiftReady)return RoofTarget(i)+V.up*1.62f;
             if(Stage==0)return actors[1-i].Feet+V.up*1.82f;
             if(Stage==1||Stage==GateStage&&!ParkLatched)return Switch+V.up*2.25f;
-            if(Stage==FountainStage)return Fountain-V.right*4.12f+V.up*.86f;
+            if(Stage==FountainStage)return Fountain;
+            if(Stage==PitStage)return Burrow+V.up;
             if(Stage==PhoneStage)return Phone+V.up*.84f;
             if(Stage==HotBridge)return Shade+V.up*2.4f;
             if(Stage==SeesawStage&&!GiftReady)return SawTarget(i).point;
@@ -308,7 +267,6 @@ namespace TwoSantas.Game
                 if(Stage==GateStage&&actors[i].Feet.x<Gate.x)return Gate+V.up*2.9f;
                 if(Stage==Inspection)return WeighIn+V.up*2.6f;
                 if(Stage==Descent)return RoadOpen?WeighIn+V.up*1.8f:Wall+V.up*3.2f;
-                if(Stage==BenchStage)return BenchTarget(BenchLane(i));
             }
             return GiftSpot(Stage)+V.up*1.84f;
         }
@@ -316,9 +274,9 @@ namespace TwoSantas.Game
         {
             if(ToExit(i))return "공원 북문";
             if(Stage==RelayStage&&!GiftReady)return RoofLabel(i);
-            if(Stage==0)return "";
+            if(Stage==0||Stage==FountainStage)return "";
             if(Stage==1||Stage==GateStage&&!ParkLatched)return "공원 철판";
-            if(Stage==FountainStage)return "분수 눈금";
+            if(Stage==PitStage)return Distance(actors[i].Feet,Burrow)>5f?"구덩이":"";
             if(Stage==PhoneStage)return "전화 부스";
             if(Stage==SeesawStage&&!GiftReady)return SawTarget(i).label;
             if(Stage==Descent&&!BrakeHeld&&Kg(i)<=100)return "깃털 표식";
@@ -328,7 +286,6 @@ namespace TwoSantas.Game
             {
                 if(Stage==GateStage&&actors[i].Feet.x<Gate.x)return "공원 철문";
                 if(Stage==Descent)return RoadOpen?"검문소":"바리케이드";
-                if(Stage==BenchStage)return "벤치 저울";
                 if(Stage==Inspection)return "검문소";
                 if(Stage==HotBridge)return "그늘막";
             }
@@ -336,15 +293,13 @@ namespace TwoSantas.Game
         }
         string CityHint(int i)
         {
+            if(Stage==FountainStage||Stage==PitStage)return BurrowHint(i);
             if(GiftReady)return "찰칵!  자물쇠가 풀렸다";
             return Stage switch
             {
                 0=>ThrowPending?"바늘 하나만 움직였다":Kg(0)==Kg(1)?"두 바늘이 같은 곳을 가리킨다":"두 저울 사이를 오가는 건 뭘까?",
                 1=>"철판 아래서 용수철 소리가 난다",
                 GateStage=>ParkLatched?"문이 조금 열린 채 멈췄다":"발을 떼자 문이 다시 닫혔다",
-                FountainStage=>"발이 뜨면 눈금도 따라 올라간다",
-                BenchStage=>OnBothBenches?(Mathf.Abs(BenchDifference)<.01f?"두 바늘이 나란히 섰다":"저울이 한쪽으로 기울었다"):
-                    BenchLit(0)||BenchLit(1)?"한쪽에만 불이 들어왔다":"두 벤치에 같은 발자국이 있다",
                 RelayStage=>RoofHint(i),
                 PhoneStage=>"바닥에 누군가의 흔적이 남아 있다",
                 Inspection=>CookieCount<CookieTotal?"둥근 홈 몇 개가 비어 있다":

@@ -14,7 +14,7 @@ namespace TwoSantas.Game
         readonly BoxCollider[] blockers=new BoxCollider[2];
         readonly Dial[] meters=new Dial[3];
         GameObject bridgeArm;
-        Transform fountainLamp,phoneLamp;
+        Transform phoneLamp;
         float opening,scatter;
 
         Transform Fixture(string name,V position)
@@ -92,7 +92,6 @@ namespace TwoSantas.Game
             meters[2]=MakeScale(Switch,1,Brass,true);
             for(int lane=0;lane<2;lane++)
                 weighScales[lane]=MakeScale(Pad(lane),lane==0?-1:1,lane==0?Jade:Brass,false,lane==0?LightLoad:CargoTarget);
-            fountainLamp=Signal(Fountain+new V(-4.04f,0,.79f));
             phoneLamp=Signal(Phone+new V(.61f,0,.35f));
             var source=GetComponent<GameRoot>();
             // Copies made by the previous IslandScene tool pre-date the serialized references.
@@ -164,7 +163,6 @@ namespace TwoSantas.Game
                 part.rotation=Quaternion.LookRotation(Downhill,V.up)*Quaternion.Euler(15+scatter*74,sign*scatter*23,0);
             }
             if(bridgeArm)bridgeArm.SetActive(!CargoLoaded);
-            fountainLamp.gameObject.SetActive(Stage<=3);
             phoneLamp.gameObject.SetActive(Stage<=PhoneStage);
         }
     }

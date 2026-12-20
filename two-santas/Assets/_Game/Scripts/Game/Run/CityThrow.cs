@@ -113,7 +113,10 @@ namespace TwoSantas.Game
             public float age, squash;
             public bool relay;
             public MassFlight flight;
-            public Transform root, ball;
+            public Transform root, ball, trail;
+            public V aim;
+            public bool autoAim,burrow;
+            public Transform thread;
         }
 
         readonly List<Parcel> parcels = new List<Parcel>(6);
@@ -129,9 +132,9 @@ namespace TwoSantas.Game
             float maxThrowKg = CityTransferLimit(i);
             if (Kg(i) <= 1f || pool.Capacity((SantaId)(1-i)) <= 0 || parcels.Count >= 6 || maxThrowKg <= 0)
             {
-                CityNotice(i, Kg(i) <= 1 ? "위험! 친구에게 공을 받아요" :
+                CityNotice(i, Kg(i) <= 1 ? "위험! 친구에게 점토를 받아요" :
                     maxThrowKg <= 0 ? "저울의 목표 체중을 확인하세요" :
-                    parcels.Count >= 6 ? "먼저 공을 주워 주세요" : "친구가 더 받을 수 없어요");
+                    parcels.Count >= 6 ? "먼저 점토를 주워 주세요" : "친구가 더 받을 수 없어요");
                 music.PlayOneShot(alarm, .5f);
                 return;
             }
@@ -151,67 +154,132 @@ namespace TwoSantas.Game
             if(AtWeighIn || AtBalance)aim = (actors[1-i].Center - me.Center).normalized;
             bool atScales = AtWeighIn || AtBalance || CityRoute.Distance(me.Feet, CityRoute.Crossing) < 3f;
             bool relay = BothRoofs&&!RelayCharged;
-            var flight = relay ? ArcPass(i,RelaySeconds) : OnBothBenches ? ArcPass(i,BenchSeconds) : MassFlight.Launch(me.Center, aim, actors[1-i].Center, atScales);
-            var parcel = new Parcel { mass = mass, flight = flight, relay = relay };
-            var art = map.Art;
-            parcel.root = new GameObject("Thrown mass").transform;
-            parcel.root.SetParent(map.transform, false);
-            parcel.root.position = flight.Position;
-            parcel.ball = art.Part(parcel.root, "Bauble", art.Ball, i == 0 ? Palette.Red : Palette.Green,
-                V.zero, V.one * (2 * MassFlight.Radius));
-            art.Part(parcel.ball, "Ribbon", art.Ball, Palette.Gold, V.zero, new V(1.045f, .31f, 1.045f));
-            art.Part(parcel.ball, "Trim", art.Ball, Palette.Snow, V.zero, new V(1.06f, .10f, 1.06f));
-            parcels.Add(parcel);
-
-            if (!Physics.Raycast(me.Feet + V.up * .1f, V.down, .22f, 1, QueryTriggerInteraction.Ignore))
+            bool burrow=BurrowPair;
+            var flight = relay ? ArcPass(i,RelaySeconds) : burrow ? BurrowPass(i) :
+                MassFlight.Launch(me.Center, aim, actors[1-i].Center, atScales);
+            var visual=me.GetComponent<SantaVisual>();
+            bool grounded=Physics.Raycast(me.Feet+V.up*.1f,V.down,.22f,1,QueryTriggerInteraction.Ignore);
+            var parcel=new Parcel { mass=mass, flight=flight, relay=relay,
+                age=grounded?-.16f:0, aim=aim, autoAim=atScales, burrow=burrow };
+            parcel.root=new GameObject("Thrown clay").transform;
+            parcel.root.SetParent(map.transform,false);
+            parcel.ball=visual.Pellet(parcel.root);
+            parcel.thread=visual.Thread(map.transform);
+            parcel.trail=new GameObject("Clay drops").transform;
+            parcel.trail.SetParent(parcel.root,false);
+            for(int j=0;j<2;j++)
             {
-                var recoil = V.ProjectOnPlane(flight.Velocity, V.up).normalized * (1.4f * kg / MassPool.ThrowKg);
-                me.Assist(me.Body.linearVelocity - recoil);
+                var drop=visual.Pellet(parcel.trail);
+                drop.localPosition=new V(0,j==0?.025f:-.019f,-.264f-j*.117f);
+                drop.localScale=new V(.083f,.083f,.146f)*(1-.32f*j);
             }
-            me.GetComponent<SantaVisual>().Swing();
-            CityNotice(i, $"던짐  −{kg:0.#} kg");
-            music.PlayOneShot(tap, .7f);
+            parcel.trail.gameObject.SetActive(false);
+            parcels.Add(parcel);
+            visual.Pass(false,flight.Velocity,grounded?0:.16f);
+            ShapeThrow(parcel,me);
+            if(!grounded)
+            {
+                var recoil=V.ProjectOnPlane(flight.Velocity,V.up).normalized*(1.4f*kg/MassPool.ThrowKg);
+                me.Assist(me.Body.linearVelocity-recoil);
+            }
+            CityNotice(i,$"점토 던짐  −{kg:0.#} kg");
+            music.PlayOneShot(tap,.7f);
+        }
+        void ShapeThrow(Parcel parcel,Santa sender)
+        {
+            var flight=parcel.flight;
+            float t=parcel.age;
+            var forward=V.ProjectOnPlane(flight.Velocity,V.up).normalized;
+            if(forward.sqrMagnitude<.01f)forward=sender.Facing;
+            var anchor=sender.Center+forward*(sender.Capsule.radius*.83f)-V.up*.164f;
+            float form=Mathf.SmoothStep(0,1,(t+.16f)/.16f);
+            var hand=anchor+forward*(.48f*form)+V.up*(form*.388f-.062f);
+            float squash=Mathf.Max(0,parcel.squash/.14f);
+            if(t<=0 || (!flight.Grounded&&t<.09f))
+            {
+                // Let the pulled-off tip lead the swept sphere for the first few frames.
+                var target=hand+forward*(Mathf.Max(0,t)*2.15f);
+                parcel.root.position=V.Lerp(target,flight.Position,Mathf.SmoothStep(0,1,t/.09f));
+            }
+            else parcel.root.position=flight.Position-V.up*(.05f*squash);
+            parcel.root.localScale=new V(1+.14f*squash,1-.25f*squash,1+.14f*squash)*Mathf.Lerp(.02f,1,form);
+            bool stretch=t<.053f && !flight.Grounded;
+            if(parcel.thread.gameObject.activeSelf!=stretch)parcel.thread.gameObject.SetActive(stretch);
+            if(stretch)
+            {
+                var line=parcel.root.position-anchor;
+                float thickness=(.48f+.52f*form)*(1-Mathf.SmoothStep(0,1,(t+.017f)/.075f));
+                parcel.thread.position=anchor+line*.5f;
+                parcel.thread.rotation=Quaternion.FromToRotation(V.up,line.normalized);
+                parcel.thread.localScale=new V(thickness,line.magnitude,thickness);
+            }
+            bool trailing=t>=.046f && !flight.Grounded && flight.Velocity.sqrMagnitude>4 && t<.43f;
+            if(parcel.trail.gameObject.activeSelf!=trailing)parcel.trail.gameObject.SetActive(trailing);
+            if(trailing)
+            {
+                parcel.trail.rotation=Quaternion.LookRotation(flight.Velocity);
+                parcel.trail.localScale=V.one*(1-Mathf.SmoothStep(0,1,(t-.20f)/.23f));
+            }
         }
 
+        static void RemoveClay(Parcel parcel)
+        {
+            Destroy(parcel.thread.gameObject);
+            Destroy(parcel.root.gameObject);
+        }
         void StepThrows()
         {
-            float dt = Time.fixedDeltaTime;
-            for (int j = parcels.Count - 1; j >= 0; j--)
+            float dt=Time.fixedDeltaTime;
+            for(int j=parcels.Count-1;j>=0;j--)
             {
-                var parcel = parcels[j];
-                var flight = parcel.flight;
-                parcel.age += dt;
-                if (flight.Step(dt))
+                var parcel=parcels[j];
+                int sender=(int)parcel.mass.Sender;
+                int receiver=1-sender;
+                var from=actors[sender];
+                bool forming=parcel.age<0;
+                parcel.age+=dt;
+                if(forming)
                 {
-                    parcel.squash = .14f;
-                    music.PlayOneShot(thump, .48f);
+                    if(parcel.age>=-.0001f)
+                    {
+                        parcel.age=0;
+                        parcel.flight=parcel.relay?ArcPass(sender,RelaySeconds):
+                            parcel.burrow?BurrowPass(sender):
+                            MassFlight.Launch(from.Center,parcel.aim,actors[receiver].Center,parcel.autoAim);
+                    }
+                    ShapeThrow(parcel,from);
+                    continue;
                 }
-                float squash = Mathf.Max(0, parcel.squash / .14f);
-                parcel.squash -= dt;
-                parcel.root.position = flight.Position - V.up * (.05f * squash);
-                parcel.root.localScale = new V(1 + .14f * squash, 1 - .25f * squash, 1 + .14f * squash);
-                V spin = V.Cross(V.up, flight.Velocity);
-                if (spin.sqrMagnitude > 0)
-                    parcel.ball.Rotate(spin.normalized, Mathf.Min(950, spin.magnitude * Mathf.Rad2Deg /
-                        MassFlight.Radius) * dt, Space.World);
-
-                int sender = (int)parcel.mass.Sender;
-                int receiver = 1 - sender;
+                var flight=parcel.flight;
+                if(flight.Step(dt))
+                {
+                    parcel.squash=.14f;
+                    music.PlayOneShot(thump,.48f);
+                }
+                ShapeThrow(parcel,from);
+                parcel.squash-=dt;
+                var incoming = flight.Position-actors[receiver].Center;
+                if(incoming.sqrMagnitude < 5.76f && V.Dot(incoming,flight.Velocity)<0)
+                    actors[receiver].GetComponent<SantaVisual>().Incoming(incoming,Mathf.InverseLerp(2.4f,.96f,incoming.magnitude));
                 bool caught = flight.TryCatch(actors[receiver].Capsule);
-                if (!caught && flight.Position.y >= -7f && parcel.age < (parcel.relay ? 3.2f : 20f)) continue;
+                if (!caught && flight.Position.y >= -7f && parcel.age < (parcel.relay||parcel.burrow ? 3.2f : 20f)) continue;
 
                 parcels.RemoveAt(j);
-                Destroy(parcel.root.gameObject);
+                RemoveClay(parcel);
                 if (!pool.ResolveThrow(parcel.mass, caught)) continue;
                 float gain = parcel.mass.Kg;
+                actors[caught ? receiver : sender].GetComponent<SantaVisual>().Pass(true,caught?incoming:V.zero);
                 if (caught)
                 {
-                    CityNotice(receiver, $"받음  +{gain:0.#} kg");
+                    CityNotice(receiver, $"점토 받음  +{gain:0.#} kg");
                     music.PlayOneShot(ring, .8f);
                     if(parcel.relay && BothRoofs)RelayCaught=true;
                     CityCaught(sender, receiver, gain);
                 }
-                else CityNotice(sender, $"공 회수  +{gain:0.#} kg");
+                else
+                {
+                    CityNotice(sender, $"점토 회수  +{gain:0.#} kg");
+                }
             }
         }
 
@@ -220,7 +288,7 @@ namespace TwoSantas.Game
             foreach (var parcel in parcels)
             {
                 pool.ResolveThrow(parcel.mass, false);
-                Destroy(parcel.root.gameObject);
+                RemoveClay(parcel);
             }
             parcels.Clear();
             nextToss[0] = nextToss[1] = confirmToss[0] = confirmToss[1] = 0;
