@@ -151,7 +151,7 @@ namespace TwoSantas.Game
         }
         void StepPress()
         {
-            bool locked=ParkLatched;
+            bool locked=GatePassed;
             float height=Switch.y+Raised-Stroke*depression;
             int previous=operatorId;
             operatorId=-1;
@@ -165,14 +165,15 @@ namespace TwoSantas.Game
                 riding|=1<<i;
                 if(Kg(i)>load){load=Kg(i);operatorId=i;}
             }
-            meters[2].Set(locked?Mathf.Max(Threshold,load):load,locked,true);
+            if(load<Threshold)ReleasePress();
+            meters[2].Set(locked?Mathf.Max(Threshold,load):load,ParkLatched,true);
             if(locked)return;
             if(previous<0&&operatorId>=0)PlayPress(springSound,.74f);
             float target=load>=Threshold?1:.91f*load/Threshold;
             float old=depression;
             depression=Mathf.SmoothDamp(depression,target,ref pressSpeed,.106f,6,Time.fixedDeltaTime);
-            loadTime=load>=Threshold&&Stage==1?loadTime+Time.fixedDeltaTime:0;
-            if(loadTime>=.21f&&depression>.955f)
+            loadTime=load>=Threshold&&(Stage==1||Stage==GateStage)?loadTime+Time.fixedDeltaTime:0;
+            if(!pressHeld&&loadTime>=.21f&&depression>.955f)
             {
                 depression=1;
                 shake=.19f;

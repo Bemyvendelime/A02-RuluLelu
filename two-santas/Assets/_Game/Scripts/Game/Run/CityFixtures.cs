@@ -61,8 +61,8 @@ namespace TwoSantas.Game
         // A short canvas shelter on the crest marks the cooling point from the approach.
         void BridgeShade()
         {
-            var roof=Fixture("Bridge shade",Crest-Forward*3.8f);
-            roof.rotation=Quaternion.LookRotation(Forward);
+            var roof=Fixture("Bridge shade",Shade-Forward*4.8f-V.up*1.46f);
+            roof.rotation=Quaternion.LookRotation(Forward)*Quaternion.Euler(-15,0,0);
             var canvas=new Color32(32,154,158,255);
             for(int side=-1;side<=1;side+=2)
             {
@@ -85,6 +85,7 @@ namespace TwoSantas.Game
         }
         void BuildCity()
         {
+            BuildSpan();
             BridgeShade();
             meters[0]=MakeScale(Scale(0),-1,Red);
             meters[1]=MakeScale(Scale(1),1,Green);

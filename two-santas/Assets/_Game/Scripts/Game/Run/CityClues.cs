@@ -53,7 +53,7 @@ namespace TwoSantas.Game
             if(clueStage!=Stage)
             {
                 prints.gameObject.SetActive(Stage==GateStage);
-                rods.gameObject.SetActive(Stage==FountainStage);
+                rods.gameObject.SetActive(Stage==FountainStage||FountainFlash);
                 seats.gameObject.SetActive(Stage==BenchStage);
                 springSign.gameObject.SetActive(Stage==PhoneStage);
                 roadPaint.gameObject.SetActive(Stage==Descent);
@@ -69,7 +69,11 @@ namespace TwoSantas.Game
             {
                 case GateStage: ReadGate(); break;
                 case FountainStage: ReadRods(); break;
-                case BenchStage: ReadSeats(); break;
+                case BenchStage:
+                    if(FountainFlash)ReadRods();
+                    else if(rods.gameObject.activeSelf)rods.gameObject.SetActive(false);
+                    ReadSeats();
+                    break;
                 case PhoneStage: ReadSpring(); break;
                 case Descent: ReadLane(); break;
             }
@@ -141,6 +145,7 @@ namespace TwoSantas.Game
         readonly Transform[] water=new Transform[2];
         readonly Renderer[] collars=new Renderer[2];
         readonly float[] peaks=new float[2],peakUntil=new float[2];
+        bool FountainFlash=>Stage==BenchStage&&fountainWinner>=0&&Time.time<fountainFlashUntil;
         void FitRods()
         {
             rods=Fixture("Jump rulers",new V(Fountain.x-4.53f,0,Fountain.z));
@@ -153,7 +158,7 @@ namespace TwoSantas.Game
                     Bar(rod,Enamel,new V(-.068f,k*.2f,.073f*side),new V(.019f,.028f,k%2==0?.115f:.064f));
                 Bar(rod,Brass,new V(.076f,.19f,0),new V(.36f,.12f,.31f));
                 Bar(rod,i==0?Palette.Red:Palette.Green,new V(.06f,2.28f,0),new V(.33f,.12f,.31f));
-                Bar(rod,Palette.Red,new V(.075f,Fountain.y,0),new V(.37f,.076f,.46f));
+                Bar(rod,Palette.Red,new V(.075f,Fountain.y,0),new V(.37f,RedBandHalfHeight*2,.46f));
                 water[i]=Bar(rod,Jade,V.zero,V.one);
                 collars[i]=Bar(rod,Brass,V.zero,new V(.078f,.083f,.38f)).GetComponent<Renderer>();
             }
@@ -164,7 +169,8 @@ namespace TwoSantas.Game
             {
                 var actor=actors[i];
                 V p=actor.Feet;
-                float high=Distance(p,Fountain)<7.8f?Mathf.Clamp(p.y,0,Fountain.y):0;
+                bool triggered=FountainFlash&&i==fountainWinner;
+                float high=triggered?Fountain.y:FountainHeight(p);
                 if(high>.12f&&actor.Body.linearVelocity.y>.05f)
                 {
                     peaks[i]=high;
@@ -175,14 +181,20 @@ namespace TwoSantas.Game
                 water[i].localPosition=new V(-.086f,high*.5f,(2*i-1)*.036f);
                 water[i].localScale=new V(.027f,Mathf.Max(.01f,high),.119f);
                 collars[i].transform.localPosition=new V(-.13f,top,0);
-                LightCue(collars[i],top>=Fountain.y-.04f?mint:top>high+.14f&&top>.25f?warning:amber);
+                LightCue(collars[i],triggered?mint:top>high+.14f&&top>.25f?warning:amber);
             }
         }
 
-        // Both end fittings show both halves of the same lock. A lone player
-        // can see their half slide shut and spring back as they step away.
+        // Both benches repeat the same instrument. A single occupied seat
+        // moves one bolt, but the two bolts only meet when the beam is level.
         readonly Renderer[,] seatBolts=new Renderer[2,2];
         readonly Renderer[,] seatBands=new Renderer[2,2];
+        readonly Renderer[,] seatPans=new Renderer[2,2];
+        readonly Transform[] seatBeams=new Transform[2];
+        readonly Transform[] benchLights=new Transform[15];
+        Transform benchTrail;
+        Material seatDark;
+        float seatTilt;
         void FitSeats()
         {
             seats=Fixture("Paired latches",V.zero);
@@ -212,24 +224,88 @@ namespace TwoSantas.Game
                 for(int k=0;k<2;k++)
                 {
                     float z=(2*k-1)*.3f;
-                    seatBolts[lane,k]=Bar(latch,Brass,new V(-.09f,0,z),new V(.074f,.211f,.261f))
+                    seatBolts[lane,k]=Bar(latch,Gunmetal,new V(-.09f,0,z),new V(.074f,.211f,.261f))
                         .GetComponent<Renderer>();
                     Bar(latch,Enamel,new V(-.081f,.145f,z),new V(.018f,.041f,.23f));
                 }
+                MountSeatBeam(latch,lane,side);
+            }
+            seatDark=seatBolts[0,0].sharedMaterial;
+            benchTrail=ClueRoot(seats,"Pass over fountain",V.zero);
+            for(int k=0;k<benchLights.Length;k++)
+            {
+                float fraction=(k+1f)/(benchLights.Length+1);
+                var light=benchLights[k]=map.Art.Part(benchTrail,"Pass signal",map.Art.Ball,
+                    Brass,BenchArc(fraction),V.one*.085f);
+                LightCue(light.GetComponent<Renderer>(),amber);
+            }
+            benchTrail.gameObject.SetActive(false);
+        }
+        void MountSeatBeam(Transform latch,int lane,int side)
+        {
+            // Turn both faces slightly toward the other bench. In this
+            // orientation local +X points to the lower-Z seat (lane zero).
+            var face=ClueRoot(latch,"Counterbalance",V.up*.57f);
+            face.localRotation=Quaternion.Euler(10,90+side*22,0);
+            Bar(face,Iron,V.down*.29f,new V(.122f,.24f,.105f));
+            Disk(face,Iron,V.zero,.736f,.109f);
+            Disk(face,Brass,V.back*.014f,.695f,.023f);
+            Disk(face,Enamel,V.back*.027f,.629f,.02f);
+            for(int k=-3;k<=3;k++)
+            {
+                var turn=Quaternion.AngleAxis(8*k,V.forward);
+                Bar(face,Iron,turn*V.up*.27f+V.back*.037f,new V(k==0?.028f:.014f,.065f,.014f))
+                    .localRotation=turn;
+            }
+            Bar(face,Palette.Red,new V(0,.335f,-.038f),new V(.076f,.066f,.024f));
+            var arm=seatBeams[lane]=ClueRoot(face,"Beam",V.back*.085f);
+            Bar(arm,Iron,V.zero,new V(1.03f,.085f,.066f));
+            Bar(arm,Brass,V.up*.045f,new V(1.03f,.025f,.055f));
+            Bar(arm,Palette.Red,V.up*.117f,new V(.038f,.237f,.038f));
+            Disk(arm,Brass,V.back*.047f,.132f,.042f);
+            for(int k=0;k<2;k++)
+            {
+                float x=k==0?.431f:-.431f;
+                Bar(arm,Iron,new V(x,-.013f,0),new V(.24f,.142f,.093f));
+                seatPans[lane,k]=Bar(arm,Gunmetal,new V(x,-.013f,-.054f),new V(.19f,.088f,.026f))
+                    .GetComponent<Renderer>();
             }
         }
         void ReadSeats()
         {
-            for(int lane=0;lane<2;lane++)
+            bool both=OnBothBenches;
+            float delta=both?BenchDifference:0;
+            bool unequal=both&&Mathf.Abs(delta)>=.01f;
+            float tilt=both?Mathf.Clamp(-delta*.55f,-24,24):BenchLit(0)?-24:BenchLit(1)?24:0;
+            if(GiftReady||(both&&!unequal))tilt=0;
+            seatTilt=Mathf.MoveTowards(seatTilt,tilt,Time.deltaTime*140);
+            bool level=GiftReady||both&&!unequal&&!ThrowPending&&seatTilt==0;
+            foreach(var arm in seatBeams)arm.localRotation=Quaternion.AngleAxis(seatTilt,V.forward);
             for(int k=0;k<2;k++)
             {
-                var bolt=seatBolts[lane,k];
-                var pos=bolt.transform.localPosition;
-                float end=(2*k-1)*(BenchLit(k)?.135f:.302f);
-                pos.z=Mathf.MoveTowards(pos.z,end,Time.deltaTime*1.1f);
-                bolt.transform.localPosition=pos;
-                LightCue(bolt,BenchLit(k)?mint:amber);
-                LightCue(seatBands[lane,k],BenchLit(lane)?mint:amber);
+                bool occupied=BenchLit(k);
+                Material signal=level?mint:occupied?amber:seatDark;
+                float end=(2*k-1)*(level?.135f:occupied?.221f:.302f);
+                for(int lane=0;lane<2;lane++)
+                {
+                    var bolt=seatBolts[lane,k];
+                    var pos=bolt.transform.localPosition;
+                    pos.z=Mathf.MoveTowards(pos.z,end,Time.deltaTime*1.1f);
+                    bolt.transform.localPosition=pos;
+                    LightCue(bolt,signal);
+                    LightCue(seatPans[lane,k],signal);
+                    LightCue(seatBands[k,lane],FountainFlash&&!occupied?amber:signal);
+                }
+            }
+            bool pass=unequal&&!GiftReady;
+            if(benchTrail.gameObject.activeSelf!=pass)benchTrail.gameObject.SetActive(pass);
+            if(!pass)return;
+            float pulse=Mathf.Repeat(Time.time*.76f,1)*(benchLights.Length+3)-2;
+            if(delta<0)pulse=benchLights.Length-1-pulse;
+            for(int k=0;k<benchLights.Length;k++)
+            {
+                float glow=Mathf.Clamp01(1-Mathf.Abs(k-pulse)*.42f);
+                benchLights[k].localScale=V.one*(ThrowPending?.052f:.083f+.12f*glow);
             }
         }
 

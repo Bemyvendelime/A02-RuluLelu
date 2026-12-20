@@ -162,6 +162,26 @@ namespace TwoSantas.Game
         Transform Disk(Transform parent,Color color,V at,float width,float depth)
             =>map.Art.Part(parent,"Bezel",roundCase,color,at,new V(width,width,depth));
 
+        // Reserve one visual layer per dial so a close-up can be hidden
+        // for one camera without taking away the other player's clue.
+        readonly List<Transform> dialFaces=new List<Transform>(5);
+        const int DialLayer=10;
+        int VisibleDials(V eye,V pivot)
+        {
+            var segment=pivot-eye;
+            float length=segment.sqrMagnitude;
+            int mask=~0;
+            if(length<.01f)return mask;
+            for(int i=0;i<dialFaces.Count;i++)
+            {
+                V offset=dialFaces[i].position-eye;
+                float t=V.Dot(offset,segment)/length;
+                if(t>=-.06f&&t<.94f&&(offset-segment*t).sqrMagnitude<.95f)
+                    mask&=~(1<<(DialLayer+i));
+            }
+            return mask;
+        }
+
         void MountDial(Transform root,Dial dial,int side,Color tint,float target,bool pressure)
         {
             if(!roundCase)
@@ -174,7 +194,7 @@ namespace TwoSantas.Game
             dial.click=ratchet;
             dial.target=target;
             float x=side*(pressure?1.62f:target>0?1.24f:1.16f);
-            Bar(root,Iron,new V(x,.93f,1.02f),new V(.14f,1.86f,.15f));
+            var post=Bar(root,Iron,new V(x,.93f,1.02f),new V(.14f,1.86f,.15f));
             Bar(root,Steel,new V(x,.13f,1.02f),new V(.29f,.26f,.28f));
             Bar(root,tint,new V(x,.28f,1.02f),new V(.17f,.07f,.18f));
             var face=new GameObject("Spring balance").transform;
@@ -240,6 +260,11 @@ namespace TwoSantas.Game
             Disk(face,Enamel,V.back*.231f,.058f,.01f);
             dial.Set(0,false,pressure);
             if(target>0&&!pressure&&side>0)CookieRack(face);
+            int layer=DialLayer+dialFaces.Count;
+            dialFaces.Add(face);
+            post.gameObject.layer=layer;
+            foreach(var renderer in face.GetComponentsInChildren<Renderer>(true))
+                renderer.gameObject.layer=layer;
         }
 
         void CookieRack(Transform face)

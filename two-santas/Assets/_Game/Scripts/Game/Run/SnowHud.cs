@@ -139,9 +139,17 @@ namespace TwoSantas.Game
             bool invite=link!=null&&!Remote||error!="";
             if(IslandCity)
             {
-                CityHud(w,h,invite);
-                if(!Cutscene)LinkHud(w,invite);
-                FinishCityHud(w,h);
+                if(stageMenu)DrawStageMenu(w,h);
+                else
+                {
+                    CityHud(w,h,invite);
+                    if(!Cutscene)
+                    {
+                        DrawStageButton(w);
+                        LinkHud(w,invite);
+                    }
+                    FinishCityHud(w,h);
+                }
                 GUI.matrix=Matrix4x4.identity;
                 return;
             }

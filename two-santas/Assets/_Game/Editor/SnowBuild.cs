@@ -10,8 +10,16 @@ namespace TwoSantas.EditorTools
     public static class SnowBuild
     {
         [MenuItem("Two Santas/Build Mac")]
-        public static void Mac()
+        public static void Mac() => Build(BuildTarget.StandaloneOSX, "Builds/Two Santas.app");
+
+        [MenuItem("Two Santas/Build Windows x64")]
+        public static void Windows() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows/Two Santas.exe");
+
+        static void Build(BuildTarget target, string output)
         {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, target))
+                throw new InvalidOperationException($"Missing Unity build support for {target}.");
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(output));
             // The project generates its materials at runtime. Keep Lit in the player.
             const string path = "Assets/_Game/Resources/Coat.mat";
             if (!AssetDatabase.LoadAssetAtPath<Material>(path))
@@ -37,7 +45,7 @@ namespace TwoSantas.EditorTools
             PlayerSettings.macRetinaSupport = false;
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, "games.rululelu.twosantas");
             AssetDatabase.SaveAssets();
-            var report = BuildPipeline.BuildPlayer(new [] {entry}, "Builds/Two Santas.app", BuildTarget.StandaloneOSX, BuildOptions.None);
+            var report = BuildPipeline.BuildPlayer(new [] {entry}, output, target, BuildOptions.None);
             if (report.summary.result != BuildResult.Succeeded) throw new Exception("Build failed: " + report.summary.result);
         }
     }

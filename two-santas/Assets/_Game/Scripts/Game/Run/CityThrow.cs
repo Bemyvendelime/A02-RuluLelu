@@ -150,8 +150,8 @@ namespace TwoSantas.Game
             // Partners at the outside edges of paired decks can stand over four metres apart.
             if(AtWeighIn || AtBalance)aim = (actors[1-i].Center - me.Center).normalized;
             bool atScales = AtWeighIn || AtBalance || CityRoute.Distance(me.Feet, CityRoute.Crossing) < 3f;
-            bool relay = BothRoofs;
-            var flight = relay ? RoofPass(i) : MassFlight.Launch(me.Center, aim, actors[1-i].Center, atScales);
+            bool relay = BothRoofs&&!RelayCharged;
+            var flight = relay ? ArcPass(i,RelaySeconds) : OnBothBenches ? ArcPass(i,BenchSeconds) : MassFlight.Launch(me.Center, aim, actors[1-i].Center, atScales);
             var parcel = new Parcel { mass = mass, flight = flight, relay = relay };
             var art = map.Art;
             parcel.root = new GameObject("Thrown mass").transform;

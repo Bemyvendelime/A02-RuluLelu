@@ -6,11 +6,30 @@ namespace TwoSantas.Game
 {
     public sealed partial class SnowRun
     {
-        int GiftCount=>finalShot||won?CityStageCount:Stage;
+        int GiftTotal=>GiftSteps.Length;
+        int GiftCount=>finalShot||won?GiftTotal:Chapter(Stage);
+        int LockTotal=>Stage switch
+        {
+            FountainStage or BenchStage=>2,
+            _=>3
+        };
+        int LockCount=>GiftReady||won||finalShot?LockTotal:Stage switch
+        {
+            0 or FountainStage or PhoneStage=>0,
+            1=>1,
+            GateStage=>ParkLatched?2:1,
+            BenchStage=>1,
+            RelayStage=>RelayCharged?2:BothRoofs||RelayCaught?1:0,
+            Inspection=>CookieCount==CookieTotal?2:1,
+            HotBridge=>0,
+            SeesawStage=>JoinedRoad?2:1,
+            Descent=>RoadOpen?2:BrakeHeld?1:0,
+            _=>0
+        };
         bool GiftReady {get;set;}
         bool Cutscene {get;set;}
         float ShotTime {get;set;}
-        string PreviewTitle=>finalShot?"마지막 선물":Stage==HotBridge?"한낮의 그늘":CityTitle;
+        string PreviewTitle=>finalShot?"마지막 선물":Stage==HotBridge?"균열이 번지는 대교":Stage==Descent?"도시로 돌아가는 길":CityTitle;
 
         Transform present,lid,padlock,shackle,burst;
         readonly Transform[] flecks=new Transform[32];
@@ -76,7 +95,7 @@ namespace TwoSantas.Game
         }
         void SolveGift()
         {
-            if(GiftReady)return;
+            if(GiftReady||Stage!=GiftSteps[Chapter(Stage)])return;
             GiftReady=true;
             released=Time.time;
             music.PlayOneShot(tap,.76f);
@@ -92,6 +111,7 @@ namespace TwoSantas.Game
                 if(Mathf.Abs(p.y-at.y)>.56f||Distance(p,at)>.99f)continue;
                 near=true;
                 if(!GiftReady)continue;
+                if(Stage==RelayStage&&(!Standing(i)||Mathf.Abs(p.y-at.y)>.14f))continue;
                 BeginShot(at);
                 return;
             }
@@ -126,8 +146,8 @@ namespace TwoSantas.Game
             float p=pickup?ShotTime*2:0;
             float open=pickup?1:GiftReady?Mathf.SmoothStep(0,1,(Time.time-released)*3.5f):0;
             float rattle=Mathf.Clamp01(1-(Time.time-knock)*2.3f)*Mathf.Sin((Time.time-knock)*55);
-            int location=pickup?GiftCount-1:Stage;
-            float angle=location<=FountainStage||location==PhoneStage?90:location==BenchStage||location==Descent?135:location==RelayStage?90:-45;
+            int location=GiftSteps[pickup?GiftCount-1:Chapter(Stage)];
+            float angle=location==BenchStage||location==Descent?135:(location==Inspection||location==SeesawStage)?-45:90;
             float bob=Mathf.Sin(Time.unscaledTime*3);
             present.position=GiftSpot(location)+V.up*(.14f+open*.14f+.044f*bob+p*.88f);
             present.rotation=Quaternion.Euler(0,angle+8*bob+7*rattle+p*128,4*rattle);
@@ -142,7 +162,7 @@ namespace TwoSantas.Game
         // ribbons and UI use the unscaled clock; no inputs survive the transition.
         void BeginShot(V at)
         {
-            Debug.Log($"City complete {Stage+1} {CityTitle} {Kg(0):F1}/{Kg(1):F1} kg at {CityElapsed:F1}s frame {Time.frameCount}");
+            Debug.Log($"City complete {GiftCount+1} {CityTitle} {Kg(0):F1}/{Kg(1):F1} kg at {CityElapsed:F1}s frame {Time.frameCount}");
             finalShot=Stage==CityStageCount-1;
             Cutscene=true;
             ShotTime=0;
@@ -169,11 +189,20 @@ namespace TwoSantas.Game
         {
             float before=ShotTime;
             ShotTime+=Time.captureFramerate>0?1f/Time.captureFramerate:Time.unscaledDeltaTime;
+            if(Stage==HotBridge)
+            {
+                if(before<.85f&&ShotTime>=.85f)music.PlayOneShot(collapseAudio,.83f);
+                if(before<1.83f&&ShotTime>=1.83f)music.PlayOneShot(splashAudio,.94f);
+                PresentSpan(Mathf.Clamp01((ShotTime-.85f)/1.45f),0);
+                FilmCollapse(ShotTime-.85f);
+                PoseSeesaw(10,false,false,false,true);
+            }
             if(before<.5f&&ShotTime>=.5f)
             {
                 music.PlayOneShot(tap,.65f);
                 SetFixtures(true);
                 if(finalShot)balanceStand.gameObject.SetActive(false);
+                else if(Stage==Descent)ResetSeesaw();
             }
             if(tour&&ScreenshotFolder.EndsWith("TwoSantasTour")&&before<1.7f&&ShotTime>=1.7f)
                 StartCoroutine(Snap("reveal"+GiftCount));
@@ -199,6 +228,7 @@ namespace TwoSantas.Game
         void OnDisable()
         {
             if(Cutscene)Time.timeScale=normalRate;
+            if(stageMenu)Time.timeScale=menuRate;
         }
 
         void FilmGift()
@@ -225,22 +255,11 @@ namespace TwoSantas.Game
             }
             else switch(Stage)
             {
-                case 1:
-                    eye=Switch+new V(-4.7f+t*1.62f,1.76f+.35f*t,1.14f-1.38f*t);
-                    look=Switch+new V(.93f,1.18f+.21f*t,-.21f-.49f*t);
-                    break;
-                case GateStage:
-                    eye=Gate+new V(-4.04f+.88f*t,1.03f+.35f*t,1.14f-1.18f*t);
-                    look=Gate+V.up*.96f;
-                    break;
                 case FountainStage:
-                    eye=goal+new V(-5.75f+t,1.25f-t,3.1f-2.2f*t);
-                    look=goal+new V(-.04f,-.18f,.05f);
-                    break;
-                case BenchStage:
-                    eye=new V(20.52f+.48f*t,5.37f-.82f*t,16.3f+1.4f*t);
-                    lens=63;
-                    look=new V(25.9f,1.31f,17.1f);
+                    // From the jump ruler, pull back to reveal the paired seats.
+                    eye=V.Lerp(Fountain+new V(-9.7f,1.08f,2.04f),new V(20.58f,5.57f,16.95f),t);
+                    look=V.Lerp(Fountain+new V(-4.12f,-.25f,0),new V(25.96f,1.43f,17),t);
+                    lens=52+15*t;
                     break;
                 case RelayStage:
                     eye=new V(38+5.1f*t,31.8f-2.85f*t,51.6f+4.6f*t);
@@ -252,19 +271,23 @@ namespace TwoSantas.Game
                     look=new V(5.09f,2.23f+.32f*t,64.04f);
                     lens=65;
                     break;
-                case Inspection:
-                    eye=WeighIn-Forward*(6.4f-1.41f*t)+Across*(1.6f-2.6f*t)+V.up*(3.24f-1.23f*t);
-                    look=WeighIn+Forward*1.4f+V.up*1.46f;
-                    break;
                 case HotBridge:
-                    eye=goal-Forward*(18-5*t)+Across*(4-3*t)+V.up*(3.9f-1.7f*t);
-                    look=goal+V.up*3.25f;
+                    float jolt=.14f*Mathf.Exp(-4*Mathf.Abs(ShotTime-.97f));
+                    eye=Breach-Forward*(5.7f-3.2f*t)+Across*(13-3*t)+V.up*(7.5f-2.3f*t);
+                    eye+=jolt*(V.up*Mathf.Sin(ShotTime*51)+Across*Mathf.Cos(ShotTime*37));
+                    look=Breach+Forward*(3.8f-3.6f*t)-Across*1.05f-V.up*(1.3f*Mathf.Sin(t*Mathf.PI));
+                    lens=65;
                     break;
-                default:
-                    eye=Wall-Downhill*(17-5*t)+Across*(4.85f-2.6f*t)+V.up*(9.05f-2.95f*t);
-                    look=V.Lerp(Wall+V.up*.45f,WeighIn+V.up*1.4f,t);
-                    lens=48-16*t;
+                case Descent:
+                    // Follow the painted lane from the feather lock to the roadblock.
+                    float slide=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.13f,1,t));
+                    eye=V.Lerp(Brake+Forward*4.85f-Across*2.4f+V.up*2.9f,
+                        Wall+Forward*10.5f+Across*2.5f+V.up*6.5f,slide);
+                    look=V.Lerp(Brake+V.up*.92f,Wall+V.up*1.36f,
+                        Mathf.SmoothStep(0,1,Mathf.Clamp01(t*1.6f)));
+                    lens=60;
                     break;
+                default:return;
             }
             foreach(var camera in cams)
             {

@@ -61,7 +61,7 @@ namespace TwoSantas.Game
         float Excess(int i)=>Kg(i)-(AssignedLane(i)==0?LightLoad:CargoTarget-CookieKg*CookieTotal);
         float CityTransferLimit(int sender)
         {
-            if(AtBalance)
+            if(AtBalance||OnBothBenches)
             {
                 float half=(Kg(sender)-Kg(1-sender))*.5f;
                 if(half>0)return Mathf.Min(half,MassPool.ThrowKg);
@@ -150,6 +150,7 @@ namespace TwoSantas.Game
                     actors[i].Body.position+=V.up*((old-depth)*.148f);
                 ready&=rider>=0&&Mathf.Abs(load-required)<.001f&&depth>=.999f;
             }
+            ready&=occupant[1]==Caller;
             weighTime=ready?weighTime+Time.fixedDeltaTime:0;
             if(weighTime<.38f)return;
             // Atomically convert the shared cargo into rolling mass, then release the gift.
@@ -168,8 +169,8 @@ namespace TwoSantas.Game
             {
                 if(InShade(i))continue;
                 var p=actors[i].Feet;
-                if(p.y>7.24f&&p.y<10.7f&&Mathf.Abs(V.Dot(p-Crest,Across))<6&&
-                    V.Dot(p-Crest,Forward)>-5.5f)
+                if(p.y>6.1f&&p.y<11f&&Mathf.Abs(V.Dot(p-Shade,Across))<6&&
+                    V.Dot(p-Shade,Forward)>-3.5f)
                 {
                     pool.Cool((SantaId)i);
                     onBridge[i]=true;
@@ -178,8 +179,10 @@ namespace TwoSantas.Game
                 else if(dt>0)pool.Heat((SantaId)i,dt);
             }
             if(!onBridge[0]||!onBridge[1])return;
-            Announce("둘 다 그늘 도착   ·   폭염으로 줄어든 체중 회복");
-            SolveGift();
+            Announce("그늘에서 체중이 돌아왔다");
+            AdvanceMechanism();
+            for(int i=0;i<2;i++){yaw[i]=-45;pitch[i]=4;}
+            SyncCityGuestView();
         }
     }
 }

@@ -1,13 +1,18 @@
 <!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>두 산타 · 2P</title>
 <style>
-*{box-sizing:border-box}body{background:#111c34;color:#fffae6;font:600 18px system-ui;margin:0;display:grid;place-items:center;min-height:100vh}main{width:min(100vw,156vh);text-align:center}form{margin:auto;max-width:430px;padding:36px;background:#203453;border-radius:34px}input,button{display:block;width:100%;border:0;padding:14px;text-align:center;border-radius:15px;font:inherit}input{letter-spacing:8px;color:#143854}button{background:#ffcf50;color:#222641;margin-top:12px;cursor:pointer}img{width:100%;border-radius:16px;display:block;user-select:none}header,footer{padding:12px;font-size:clamp(13px,2vw,20px)}b{color:#6defc3}small{color:#ffcd53}h1{margin:8px}#err{font-size:15px;color:#ffb4a6}
+*{box-sizing:border-box}body{background:#111c34;color:#fffae6;font:600 18px system-ui;margin:0;display:grid;place-items:center;min-height:100vh}main{width:min(100vw,156vh);text-align:center}form{margin:auto;max-width:430px;padding:36px;background:#203453;border-radius:34px}input,button{display:block;width:100%;border:0;padding:14px;text-align:center;border-radius:15px;font:inherit}input{letter-spacing:8px;color:#143854}button{background:#ffcf50;color:#222641;margin-top:12px;cursor:pointer}header,footer{padding:12px;font-size:clamp(13px,2vw,20px)}b{color:#6defc3}small{color:#ffcd53}h1{margin:8px}#err{font-size:15px;color:#ffb4a6}
 
 main{width:min(100vw,148vh);container-type:inline-size}
 section{line-height:1.3;font-variant-numeric:tabular-nums}
 header,footer{padding:.7cqw;font-size:1.45cqw}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:3.45cqw}
+#status{grid-column:2;white-space:nowrap}
+#streamInfo{justify-self:end;display:flex;align-items:center;gap:.85cqw;color:#a8bad1;font-size:1.09cqw}
+#quality{padding:.16cqw .55cqw;border:1px solid #415270;border-radius:.68cqw;color:#fffae6;background:#1c2b49;font:inherit;cursor:pointer}
+canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:16px;display:block;user-select:none}
 figure{margin:0;position:relative;cursor:crosshair}
 figure:after{content:"";position:absolute;top:50%;left:50%;width:.45cqw;height:.45cqw;background:white;border:1px solid black;border-radius:50%;pointer-events:none}
-figure>*:not(img){pointer-events:none}
+figure>*:not(canvas){pointer-events:none}
 i{position:absolute;transform:translate(-50%,-50%);background:#ffe692;color:#18314a;font:700 1.25cqw system-ui;line-height:2.35cqw;width:11.25cqw;border-radius:36px}
 i:last-of-type{background:#cd3855;color:white}
 .card,#goal,.bonus{position:absolute;bottom:3.1%;color:#fffae6;background:#162140ef;border-radius:1.45cqw;font-size:1.23cqw}
@@ -29,6 +34,7 @@ small{display:block;font-size:1.25cqw}
 .city i{white-space:nowrap;font-style:normal}
 .city i:first-of-type{width:16.56cqw;background:#162140f2;color:#ffd253;display:flex;align-items:center;gap:.28cqw;padding:0 .6cqw}
 .city i:first-of-type span{flex:1}
+.city i:nth-of-type(2){width:16.56cqw;background:#162140f2;color:#ffd253}
 .city.ready i:first-of-type{background:#ffd253;color:#162140}
 i svg{display:none}
 .city.ready i svg{display:block;width:1.84cqw;height:1.84cqw}
@@ -39,11 +45,17 @@ i svg{display:none}
 .city #goal{left:25%;width:50%;bottom:3.1%;padding:.55cqw .65cqw;color:#ffd253;line-height:1.35}
 .city #goal span{display:block;font-size:1.14cqw;color:#fffae6;margin-top:.38cqw}
 #notice{position:absolute;bottom:15%;left:29%;width:42%;padding:.52cqw .8cqw;border-radius:1.4cqw;color:#5cf1c4;font-size:1.19cqw}
+#stageWait{position:absolute;inset:0;z-index:2;display:grid;place-items:center;background:#0a12264d;border-radius:16px}
+#stageWait span{background:#162140f5;color:#ffe696;padding:1.1cqw 1.75cqw;border-radius:1.45cqw;font-size:clamp(13px,1.65cqw,22px)}
 .city footer{font-size:1.32cqw}
 #bag,#heat{position:absolute;left:50%;transform:translateX(-50%);border-radius:1.45cqw;font-size:1.33cqw;display:flex;align-items:center;justify-content:space-evenly}
-#bag{top:3.05%;width:28.28cqw;height:4.38cqw;background:#162140f2}
+#bag{top:3.05%;width:calc(28.28cqw + var(--rail,0cqw));height:4.38cqw;background:#162140f2}
 #bag svg,#shot svg{width:2.62cqw;height:2.62cqw}
 #bag strong{font-size:1.72cqw;color:#ffd253}
+#locks{display:flex;align-items:center;justify-content:space-around;background:#0a1226;border-radius:1cqw;width:calc(var(--rail) + .78cqw);height:2.03cqw;padding:0 .39cqw}
+#locks:empty{display:none}
+#locks span{flex:0 1 1.09cqw;aspect-ratio:1;border:.156cqw solid #4b5976;border-radius:50%;margin:0 .115cqw;background:#162140}
+#locks .lit{border-color:#c16b2c;background:radial-gradient(circle at 35% 35%,#fff9e1 21%,#ffd253 26%)}
 #bag b{font-size:1.56cqw;color:#fffae6}
 #bag .cookie{display:flex;align-items:center;gap:.85cqw;border-left:.16cqw solid #4b5976;padding-left:1.4cqw}
 #bag .cookie:before{content:"";width:1.9cqw;height:1.9cqw;border-radius:50%;background:radial-gradient(circle at 33% 30%,#683527 9%,transparent 11%),radial-gradient(circle at 68% 54%,#683527 12%,transparent 14%),radial-gradient(circle at 32% 71%,#683527 8%,transparent 10%),#ffc665;box-shadow:0 .24cqw #c16b2c}
@@ -52,8 +64,8 @@ i svg{display:none}
 #heat strong{font-size:1.88cqw;color:#ffd253}
 #heat.safe{background:#007e67}
 .cinema header,.cinema footer,.cinema small{visibility:hidden}
-.cinema figure>*:not(img):not(#shot):not(#veil),.cinema figure:after{display:none!important}
-.cinema figure,.cinema img{cursor:default}
+.cinema figure>*:not(canvas):not(#shot):not(#veil),.cinema figure:after{display:none!important}
+.cinema figure,.cinema canvas{cursor:default}
 .cinema figure:after{content:none}
 #veil{position:absolute;inset:0;z-index:1;background:black;border-radius:16px;opacity:0}
 #shot{position:absolute;inset:0;overflow:hidden;border-radius:16px}
@@ -75,38 +87,61 @@ i svg{display:none}
  <rect x="13" y="6" width="6" height="25" rx="1" fill="#ffd253"/>
  <rect x="13" y="8" width="6" height="7" fill="#fff9e1"/>
 </symbol></svg>
-<main><form><b>2P &nbsp; / &nbsp; GREEN</b><h1>두 산타와 열 개의 선물</h1><p>호스트 화면의 PIN을 입력하세요</p><input required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" autofocus placeholder="000000"><button>게임 참가</button><p id="err"></p></form>
+<main><form><b>2P &nbsp; / &nbsp; GREEN</b><h1>두 산타의 선물 찾기</h1><p>호스트 화면의 PIN을 입력하세요</p><input required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" autofocus placeholder="000000"><button>게임 참가</button><p id="err"></p></form>
 <section hidden>
-<header></header>
+<header>
+ <span id="status"></span>
+ <div id="streamInfo"><span id="fps">– FPS</span><select id="quality" aria-label="화질">
+  <option value="0">빠르게</option><option value="1" selected>보통</option><option value="2">고화질</option>
+ </select></div>
+</header>
 <figure>
- <img draggable="false" alt="게임 화면"><i><svg><use href="#present"/></svg><span></span></i><i></i><i></i>
- <div id="bag" hidden><svg><use href="#present"/></svg>선물<strong></strong><span class="cookie">쿠키</span><b></b></div>
+ <canvas id="screen" width="800" height="450" aria-label="게임 화면"></canvas><i><svg><use href="#present"/></svg><span></span></i><i></i><i></i>
+ <div id="bag" hidden><svg><use href="#present"/></svg>선물<strong></strong><span id="locks" aria-hidden="true"></span><span class="cookie">쿠키</span><b></b></div>
  <div id="shot" hidden><div><strong><svg><use href="#present"/></svg><label></label></strong><span></span></div></div>
  <div id="heat" hidden><strong></strong><span></span></div>
  <div class="card" id="me"><div><b>2P 나</b><strong></strong><em></em></div><span><u></u></span><aside class="bonus" hidden></aside></div>
  <div class="card" id="friend"><div><b>1P 친구</b><strong></strong><em></em></div><span><u></u></span><aside class="bonus" hidden></aside></div>
  <div id="goal"></div><div id="notice" hidden></div>
  <div id="veil"></div>
+ <div id="stageWait" role="status" hidden><span>호스트가 구간을 선택하고 있어요</span></div>
 </figure>
 <footer>WASD 이동　Space 점프　F 펀치　B 나누기　G 구조　클릭 후 마우스 시점　C 시점 초기화</footer>
 <small>펀치로 15 kg 가져오기　·　친구에게 10 kg 나누기　·　음식 +20 kg　·　0 kg 사망</small>
 </section></main>
 <script>
 const $=s=>document.querySelector(s), id=Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-')
-let key=0,act=0,x=-145,y=5,pin,prev,city=false,help=false,lastView,bearing=0,cinema=false,fadeInUntil=0
+const canvas=$('#screen'),context=canvas.getContext('2d',{alpha:false}),quality=$('#quality')
+let key=0,act=0,x=-145,y=5,session,city=false,help=false,lastView,bearing=0,cinema=false,fadeInUntil=0
 const map={KeyA:1,KeyD:2,KeyS:4,KeyW:8,Space:16,KeyF:32,KeyG:64,KeyB:128}
+const stageWait=$('#stageWait')
+const canPlay=()=>session?.displayed&&!cinema&&stageWait.hidden&&!session.paused
 onkeydown=e=>{
- if(!pin||cinema||e.repeat)return
- if(e.code==='KeyC'){x=bearing;y=0}
+ if(!canPlay()||e.repeat||e.target===quality)return
+ if(e.code==='KeyC'){x=bearing;y=0;queueInput(true)}
  if(city&&e.code==='KeyH')help=!help
  let b=map[e.code]
  if(!b)return
  e.preventDefault()
  if(b<16)key|=b;else act|=b
+ queueInput(true)
 }
-onkeyup=e=>key&=~map[e.code];onblur=()=>key=act=0
-$("img").onmousedown=e=>{if(cinema)return;if(document.pointerLockElement)act|=e.button===2?64:32;else $("img").requestPointerLock?.()};oncontextmenu=e=>e.preventDefault()
-onmousemove=e=>{if(!cinema&&(document.pointerLockElement||e.buttons&1)){x+=e.movementX*.14;y=Math.max(-84,Math.min(84,y+e.movementY*.13))}}
+onkeyup=e=>{if(map[e.code]){key&=~map[e.code];queueInput(true)}}
+onblur=()=>{key=act=0;queueInput(true)}
+quality.onchange=()=>{quality.blur();queueInput(true)}
+canvas.onmousedown=e=>{
+ if(!canPlay())return
+ if(document.pointerLockElement===canvas){act|=e.button===2?64:32;queueInput(true)}
+ else canvas.requestPointerLock?.()
+}
+oncontextmenu=e=>e.preventDefault()
+onmousemove=e=>{
+ if(!canPlay()||!(document.pointerLockElement===canvas||e.target===canvas&&e.buttons&1))return
+ x=(x+e.movementX*.14)%360
+ y=Math.max(-84,Math.min(84,y+e.movementY*.13))
+ session.aiming=true
+ queueInput()
+}
 function weightCard(selector,kg,running,moving,gain,speed,profile,delta){
  const card=$(selector),bonus=card.querySelector('.bonus')
  card.classList.toggle('low',!city&&kg<=20)
@@ -126,6 +161,12 @@ function routeStatus(fields,playing){
  $('#bag').hidden=false
  $('#bag strong').textContent=fields[43]+'/'+fields[25]
  $('#bag b').textContent=cookies+'/'+total
+ const rail=$('#locks'),lit=+fields[48],locks=+fields[49]||0
+ if(rail.childElementCount!==locks){
+   $('#bag').style.setProperty('--rail',Math.min(100,locks*20)/12.8+'cqw')
+   rail.replaceChildren(...Array.from({length:locks},()=>document.createElement('span')))
+ }
+ for(let i=0;i<locks;i++)rail.children[i].classList.toggle('lit',i<lit)
  const heat=$('#heat')
  heat.hidden=!playing||!active
  if(heat.hidden)return
@@ -162,6 +203,7 @@ function hud(fields){
  const [count,title,hint,label,notice,view,yaw,pitch,target,redDelta]=fields.slice(25)
  city=Boolean(count)
  $('section').classList.toggle('city',city)
+ stageWait.hidden=fields[50]!=='1'
  showShot(fields)
  if(cinema)return
  document.querySelectorAll('i').forEach((el,i)=>{
@@ -180,9 +222,9 @@ function hud(fields){
    routeStatus(fields,t==='0')
    bearing=+target
    if(lastView!==view){lastView=view;x=+yaw;y=+pitch}
-   $('header').textContent=decode(title)+'　 '+time+'　 2P 연결됨'
+   $('#status').textContent=decode(title)+'　 '+time+'　 2P 연결됨'
    const goal=$('#goal')
-   goal.textContent=[decode(hint),'','선물 10개를 모두 찾았다!','다시 도전해요',(dead+1)+'P 산타가 0 kg이 됐어요'][t]
+   goal.textContent=[decode(hint),'','선물 '+count+'개를 모두 찾았다!','다시 도전해요',(dead+1)+'P 산타가 0 kg이 됐어요'][t]
    goal.hidden=!goal.textContent.trim()
    if(+t>=2){
      const details=document.createElement('span')
@@ -202,22 +244,166 @@ function hud(fields){
  const minimum=['왼쪽 발판','다리 입구','바닥'][level-1]+' '+m+' kg 이상'
  const maximum=['승강기','징검다리 건너','계단을 올라 굴뚝 위'][level-1]+' '+n+' kg 이하'
  $('#goal').textContent=[minimum+'　/　'+maximum,'두 별 성공!','탈출 성공!','시간 초과',(dead+1)+'P 산타가 0 kg으로 쓰러졌어요　'+respawn+'초 후 함께 재시작'][t]
- $('header').textContent='0'+level+' / 03　 '+stage+'　 '+time+'　 2P 연결됨'
+ $('#status').textContent='0'+level+' / 03　 '+stage+'　 '+time+'　 2P 연결됨'
 }
-async function play(){
- try{
-  const buttons=cinema?0:key|act; act=0
-  const r=await fetch('/play',{method:'POST',headers:{'X-Santa':[pin,id,buttons,Math.round(x),Math.round(y)].join(',')},signal:AbortSignal.timeout(3500)})
-  if(!r.ok)throw Error(({403:'PIN을 확인하세요',409:'2P가 이미 접속 중입니다',429:'5초 후 다시 시도하세요'})[r.status]||'호스트를 확인하세요')
-  if(r.status===200){
-   hud(r.headers.get('X-Game').split(','))
-   const u=URL.createObjectURL(await r.blob())
-   $('img').src=u;if(prev)URL.revokeObjectURL(prev);prev=u
-   $('section').hidden=false;$('form').hidden=true
+function disconnect(s,reason){
+ if(s!==session)return
+ session=null
+ clearTimeout(s.timer)
+ clearTimeout(s.watchdog)
+ s.controller.abort()
+ s.pending=null
+ key=act=0
+ cinema=false
+ if(document.pointerLockElement===canvas)document.exitPointerLock()
+ $('section').hidden=true
+ $('form').hidden=false
+ $('#err').textContent=reason+' · 다시 참가해 주세요'
+ $('input').focus()
+}
+function failure(status){
+ return ({403:'PIN을 확인하세요',409:'2P가 이미 접속 중입니다',429:'5초 후 다시 시도하세요'})[status]||'호스트 연결을 확인하세요'
+}
+function post(s,path,values){
+ return fetch(path,{method:'POST',headers:{'X-Santa':values.join(',')},signal:s.controller.signal,cache:'no-store',redirect:'error'})
+}
 
-  }
-  setTimeout(play, r.status===204?45:20)
- }catch(e){pin=null;key=act=0;$('section').hidden=true;$('form').hidden=false;$('#err').textContent=e.message+' · 다시 참가해 주세요'}
+// Send transitions immediately. Mouse deltas and acknowledgements share one in-flight request.
+function queueInput(immediate=false){
+ const s=session
+ if(!s)return
+ if(immediate)s.urgent=true
+ if(s.sending)return
+ clearTimeout(s.timer)
+ const cadence=key||s.aiming||s.ack!==s.sentAck?1000/60:160
+ const due=Math.min(s.sentAt+cadence,s.ackDue)
+ const wait=due-performance.now()
+ if(s.urgent||wait<=0)sendInput(s)
+ else s.timer=setTimeout(()=>sendInput(s),wait)
 }
-$('form').onsubmit=e=>{e.preventDefault();if(pin)return;pin=$('input').value;$('#err').textContent='연결 중…';play()}
+async function sendInput(s){
+ if(s!==session||s.sending)return
+ s.sending=true
+ s.urgent=s.aiming=false
+ const mask=canPlay()?key|act:0
+ act=0
+ s.sentAt=performance.now()
+ s.sentAck=s.ack
+ s.ackDue=Infinity
+ const timeout=setTimeout(()=>disconnect(s,'조작 응답 시간이 초과됐어요'),3500)
+ try{
+  const r=await post(s,'/input',[s.pin,id,mask,x.toFixed(2),y.toFixed(2),s.sentAck,quality.value])
+  if(s!==session)return
+  if(r.status!==204)return disconnect(s,failure(r.status))
+  if(!s.connected){
+   s.connected=true
+   watchStream(s)
+   readStream(s).catch(()=>disconnect(s,'영상 연결이 끊어졌어요'))
+  }
+ }catch{disconnect(s,failure())}
+ finally{
+  clearTimeout(timeout)
+  s.sending=false
+  if(s===session)queueInput()
+ }
+}
+function watchStream(s){
+ clearTimeout(s.watchdog)
+ s.watchdog=setTimeout(()=>disconnect(s,'영상 응답 시간이 초과됐어요'),6000)
+}
+
+// A browser read may contain part of a header, several records, or both.
+async function readStream(s){
+ const r=await post(s,'/stream',[s.pin,id])
+ if(s!==session)return
+ if(r.status!==200||!r.body)return disconnect(s,failure(r.status))
+ const reader=r.body.getReader(),header=new Uint8Array(12),words=new DataView(header.buffer)
+ const text=new TextDecoder()
+ let target=header,used=0,seq,hudLength
+ try{
+  while(s===session){
+   const {value,done}=await reader.read()
+   if(s!==session)return
+   if(done)return disconnect(s,'호스트가 영상을 종료했어요')
+   let offset=0
+   while(offset<value.length){
+    const n=Math.min(value.length-offset,target.length-used)
+    target.set(value.subarray(offset,offset+n),used)
+    used+=n
+    offset+=n
+    if(used!==target.length)continue
+    used=0
+    if(target===header){
+     seq=words.getUint32(0,true)
+     hudLength=words.getUint32(4,true)
+     const jpegLength=words.getUint32(8,true)
+     if(!hudLength||hudLength>65536||!jpegLength||jpegLength>4194304)throw Error('Invalid frame size')
+     target=new Uint8Array(hudLength+jpegLength)
+    }else{
+     const fields=text.decode(target.subarray(0,hudLength)).split(',')
+     if(fields.length<25)throw Error('Invalid HUD')
+     // Acknowledge receipt independently of JPEG decode, including idle and cinematic frames.
+     s.ack=seq
+     s.ackDue=Math.min(s.ackDue,performance.now()+12)
+     s.paused=fields[44]==='1'||fields[50]==='1'
+     if(s.paused)key=act=0
+     watchStream(s)
+     queueInput()
+     s.pending={seq,fields,jpeg:target.subarray(hudLength)}
+     if(!s.decoding)display(s)
+     target=header
+    }
+   }
+  }
+ }finally{reader.releaseLock()}
+}
+
+// Only one JPEG is decoding and at most one newer frame is waiting.
+async function display(s){
+ s.decoding=true
+ try{
+  while(s===session&&s.pending){
+   const frame=s.pending
+   s.pending=null
+   const bitmap=await createImageBitmap(new Blob([frame.jpeg],{type:'image/jpeg'}))
+   try{
+    if(s!==session)return
+    if(canvas.width!==bitmap.width||canvas.height!==bitmap.height){
+     canvas.width=bitmap.width
+     canvas.height=bitmap.height
+    }
+    context.drawImage(bitmap,0,0)
+    canvas.dataset.seq=frame.seq
+    hud(frame.fields)
+   }finally{bitmap.close()}
+   const now=performance.now()
+   if(!s.displayed){
+    s.displayed=true
+    s.fpsAt=now
+    $('section').hidden=false
+    $('form').hidden=true
+    $('input').value=''
+    queueInput(true)
+   }
+   s.frames++
+   if(now-s.fpsAt>=1000){
+    $('#fps').textContent=Math.round(1000*s.frames/(now-s.fpsAt))+' FPS'
+    s.frames=0
+    s.fpsAt=now
+   }
+  }
+ }catch{disconnect(s,'영상 표시를 확인하세요')}
+ finally{s.decoding=false}
+}
+$('form').onsubmit=e=>{
+ e.preventDefault()
+ if(session||!/^\d{6}$/.test($('input').value))return
+ x=-145;y=5;lastView=undefined;bearing=fadeInUntil=0
+ key=act=0;cinema=help=false
+ $('#err').textContent='연결 중…'
+ $('#fps').textContent='– FPS'
+ session={pin:$('input').value,controller:new AbortController(),ack:0,sentAck:0,sentAt:0,ackDue:Infinity,frames:0}
+ queueInput(true)
+}
+onpagehide=()=>{if(session)disconnect(session,'접속이 종료됐어요')}
 </script></html>

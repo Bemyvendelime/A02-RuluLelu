@@ -8,10 +8,12 @@ namespace TwoSantas.Game
     {
         private Santa santa;
         private Palette art;
-        private Transform suit, head, hat, shadow;
+        private Transform suit, collar, head, beard, hat, shadow;
         private readonly Transform[] arms = new Transform[2], boots = new Transform[2];
         private float punchTime = -1, hitTime = -1, stride;
-        private Color coat;
+        private SantaTailor tailor;
+        private Transform eyes;
+        private float visualRadius, blinkPhase;
         private Quaternion spin = Quaternion.identity;
         private float tuck, collapse, brace, springTime = -1;
         private Transform[] streaks;
@@ -22,45 +24,38 @@ namespace TwoSantas.Game
             art = santa.GetComponentInParent<Palette>();
             if (!art) art = gameObject.AddComponent<Palette>();
             bool red = santa.Id == SantaId.Red;
-            coat = red ? Red : Green;
+            tailor = new SantaTailor(art, red);
             suit = new GameObject("Suit").transform;
             suit.SetParent(transform, false);
-            BallPart(suit, "Coat", coat, Vector3.zero, Vector3.one);
-            BallPart(suit, "Belt", Leather, Vector3.down * .11f, new Vector3(1.015f, .25f, 1.015f));
-            art.Part(suit, "Buckle", art.Cube, Gold,
-                new Vector3(0, -.11f, .485f), new Vector3(.24f, .16f, .05f));
-            BallPart(suit, "Button", Gold, new Vector3(0, .055f, .49f), Vector3.one * .083f);
-
+            tailor.Coat(suit);
+            collar = tailor.Collar(suit);
             head = JointPart("Head", 10);
-            BallPart(head, "Face", Skin, Vector3.zero, new Vector3(.64f, .52f, .59f));
-            BallPart(head, "Beard", Snow, new Vector3(0, -.16f, .084f), new Vector3(.66f, .48f, .55f));
+            eyes = tailor.Face(head, out beard);
+            hat = JointPart("Cap", 24);
+            tailor.Cap(hat);
             for (int i = 0; i < 2; i++)
             {
-                int side = 2 * i - 1;
-                BallPart(head, "Eye", Coal, new Vector3(.118f * side, .045f, .275f), new Vector3(.066f, .095f, .06f));
-                BallPart(head, "Moustache", Snow, new Vector3(.115f * side, -.093f, .33f),
-                    new Vector3(.275f, .122f, .116f)).localRotation = Quaternion.Euler(0, 0, -side * 16);
                 arms[i] = JointPart("Arm", 48);
-                BallPart(arms[i], "Sleeve", coat, Vector3.down * .1f, new Vector3(.23f, .37f, .24f));
-                BallPart(arms[i], "Cuff", Snow, Vector3.down * .22f, new Vector3(.255f, .145f, .265f));
-                BallPart(arms[i], "Mitten", Leather, Vector3.down * .32f, new Vector3(.24f, .24f, .26f));
                 boots[i] = JointPart("Leg", 40);
-                BallPart(boots[i], "Leg", coat, Vector3.down * .09f, new Vector3(.205f, .26f, .22f));
-                BallPart(boots[i], "Boot", Leather, new Vector3(0, -.2f, .05f), new Vector3(.24f, .21f, .34f));
+                tailor.Limb(arms[i], boots[i], 2 * i - 1);
             }
-            BallPart(head, "Nose", Blush, new Vector3(0, -.028f, .346f), new Vector3(.174f, .139f, .153f));
 
-            hat = JointPart("Cap", 24);
-            BallPart(hat, "Fur", Snow, Vector3.zero, new Vector3(.76f, .175f, .72f));
-            art.Part(hat, "Hat", art.Cone, coat, Vector3.zero, new Vector3(.664f, .407f, .63f))
-                .localRotation = Quaternion.Euler(-18, 0, -14);
-            art.Part(hat, red ? "Pom" : "Star", red ? art.Ball : art.Star, red ? Snow : Gold,
-                new Vector3(.095f, .376f, -.117f), Vector3.one * (red ? .201f : .333f));
-
+            visualRadius = santa.Capsule.radius;
+            blinkPhase = red ? 0f : 1.65f;
             shadow = BallPart(transform, "Shadow", Leather, Vector3.zero, Vector3.one);
             santa.Punch.Swung += Swing;
             santa.Punch.Hit += Squash;
             Pose();
+        }
+
+        private void OnDestroy()
+        {
+            if (santa && santa.Punch)
+            {
+                santa.Punch.Swung -= Swing;
+                santa.Punch.Hit -= Squash;
+            }
+            tailor?.Release();
         }
 
         private Transform BallPart(Transform parent, string label, Color color, Vector3 point, Vector3 size) =>
@@ -146,7 +141,13 @@ namespace TwoSantas.Game
 
         private void Pose()
         {
-            float radius = santa.Capsule.radius;
+            // Smooth visual changes only. Gameplay uses the original capsule and weight tiers.
+            visualRadius = Mathf.MoveTowards(visualRadius, santa.Capsule.radius, Time.deltaTime * 1.4f);
+            float radius = visualRadius;
+            float blink = Mathf.Abs(Mathf.Repeat(Time.time + blinkPhase, 3.65f) - 3.5f);
+            eyes.localScale = new Vector3(1, Mathf.SmoothStep(.09f, 1, blink / .082f), 1);
+            float fullness = Mathf.InverseLerp(.35f, .8f, radius);
+            head.localScale = new Vector3(.96f + .12f * fullness, 1, 1);
             float rollRadius = Mathf.Max(.66f, radius);
             UpdateRoll(rollRadius);
             collapse = santa.State == SantaState.Starved ? Mathf.Min(1, collapse + Time.deltaTime / .38f) : 0;
@@ -173,15 +174,26 @@ namespace TwoSantas.Game
             suit.localRotation = pose;
             float height = Mathf.Lerp((.85f + radius * .5f) * stretch, width * 2, tuck);
             suit.localScale = new Vector3(width * 2, height, depth * 2);
-            var neck = Vector3.Lerp(new Vector3(0, .456f * stretch, radius * .24f),
+            // Fit the scarf to the head while leaving the hanging ends on the coat.
+            float fit = Mathf.Clamp(.47f / width, .74f, 1.16f);
+            collar.localScale = new Vector3(fit, 1, 1);
+            // Only the rolling pose tucks the head forward. Standing and walking
+            // keep the head over the capsule axis at every weight.
+            float fullnessAboveNormal = Mathf.InverseLerp(.45f, .8f, radius);
+            var neck = Vector3.Lerp(Vector3.up * ((.535f + .112f * fullnessAboveNormal) * stretch),
                 new Vector3(0, .6f, .56f) * width, tuck);
+            // Shorten the beard from the chin up, keeping the upper edge under the mouth.
+            float shorten = .18f * fullnessAboveNormal * (1 - tuck);
+            beard.localScale = new Vector3(1, 1 - shorten, 1);
+            beard.localPosition = new Vector3(0, -.12f * shorten, .018f);
             neck = Vector3.Lerp(neck, new Vector3(0, .54f, .045f), belly);
             Vector3 face = offset + pose * neck;
             Place(head, face, pose);
             float tilt = Mathf.Sin(Time.time * 5 + stride) * 8 * (1 - fallen) + punch * 19;
-            hat.localScale = Vector3.one * (1 - tuck * .22f);
-            Place(hat, face + pose * new Vector3(0, .19f - tuck * .05f, -.12f * tuck),
-                pose * Quaternion.Euler(Mathf.Lerp(tilt, -42, tuck), 0, 0));
+            hat.localScale = new Vector3(head.localScale.x, 1, 1) * (1 - tuck * .22f);
+            Place(hat, face + pose * new Vector3(0, .216f - tuck * .05f, -.12f * tuck),
+                pose * Quaternion.Euler(Mathf.Lerp(tilt, -42, tuck), 0,
+                    (1 - tuck) * (Mathf.Sin(stride - .6f) * speed * 4 + 1.6f * Mathf.Sin(Time.time * 2.5f + blinkPhase))));
             for (int i = 0; i < 2; i++)
             {
                 int side = 2 * i - 1;

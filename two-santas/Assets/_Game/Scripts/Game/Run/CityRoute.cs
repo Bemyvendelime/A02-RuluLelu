@@ -13,11 +13,14 @@ namespace TwoSantas.Game
         internal static readonly V Fountain = new V(30.98f,2.41f,16.8f);
         internal static readonly V Phone = new V(6.06f,4.13f,64.04f);
         internal static readonly V Arm = new V(-43.7f,0,98.42f);
-        internal static readonly V Crest = new V(-83.7f,7.66f,138.42f);
+        internal static readonly V Arch = new V(-83.7f,7.66f,138.42f);
         internal static readonly V Wall = new V(-60.2f,1.12f,114.92f);
         internal static readonly V Forward = new V(-1,0,1).normalized;
         internal static readonly V Downhill = -Forward;
         internal static readonly V Across = new V(1,0,1).normalized;
+        internal static readonly V Breach=Arch+Forward*6;
+        internal static readonly V Shade=Breach-Forward*15.8f;
+        internal static readonly V Crest=Breach+Forward*13;
         internal const float Gap = .82f, Threshold = 110f, Impact = 7.5f;
 
         // The two weigh pads face along the road, five metres before the lifting arm.
@@ -25,7 +28,7 @@ namespace TwoSantas.Game
         internal static V Pad(int lane)=>WeighIn+Across*(lane==0?-1.36f:1.36f);
         internal const int LightLoad=80, CargoTarget=150, CookieKg=5;
         internal const int GateStage=2, FountainStage=3, BenchStage=4, RelayStage=5, PhoneStage=6;
-        internal const int Inspection=7, HotBridge=8, Descent=9;
+        internal const int Inspection=7, HotBridge=8, SeesawStage=9, Descent=10;
         internal static readonly V Rock=new V(23.64f,.98f,6.05f);
         internal static readonly V BenchLeft=new V(26.69f,.82f,12.65f);
         internal static readonly V BenchRight=new V(26.66f,.82f,21.66f);
@@ -33,22 +36,28 @@ namespace TwoSantas.Game
         internal static readonly V HoistBase=new V(33.3f,.02f,61.38f);
         internal static readonly V HighPad=new V(35.05f,26.034f,73.35f);
         internal static readonly V LowPad=new V(41.51f,16.182f,73.35f);
+        internal static readonly V RoofBox=new V(45.25f,18.362f,73.35f);
+        internal static readonly V Brake=Crest-Forward*3+Across*2.74f;
         // On the way home, turn the same pair of decks around and couple them.
         internal static V BalancePad(int lane)=>Pad(1-lane);
 
-        // Each goal is a real place, measured at boot height on the island.
-        internal static V GiftSpot(int stage)=>stage switch
+        // Only the last challenge of a chapter gives a present. Earlier
+        // mechanisms feed that same physical lock without interrupting play.
+        internal static readonly int[] GiftSteps={GateStage,BenchStage,RelayStage,Inspection,SeesawStage,Descent};
+        internal static int Chapter(int step)
         {
-            0=>new V(1.65f,0,6.8f),
-            1=>new V(8.43f,.1f,6.8f),
+            for(int n=0;n<GiftSteps.Length;n++)if(step<=GiftSteps[n])return n;
+            throw new System.ArgumentOutOfRangeException(nameof(step));
+        }
+        internal static V GiftSpot(int step)=>GiftSteps[Chapter(step)] switch
+        {
             GateStage=>Rock,
-            FountainStage=>Fountain-V.right*4.12f,
             BenchStage=>new V(24.31f,.07f,21.65f),
-            RelayStage=>new V(45.25f,16.182f,73.35f),
-            PhoneStage=>Phone,
+            RelayStage=>RoofBox,
             Inspection=>Arm+Forward*3,
-            HotBridge=>Crest-Forward*2,
-            _=>WeighIn+Downhill*1.68f
+            SeesawStage=>Crest+Forward*2.2f,
+            Descent=>WeighIn+Downhill*1.68f,
+            _=>throw new System.ArgumentOutOfRangeException(nameof(step))
         };
         internal const float WarningSeconds=3;
         internal static readonly V[] Cookies = {
@@ -77,14 +86,15 @@ namespace TwoSantas.Game
                 case PhoneStage: return new V(33+side,.1f,55);
                 case Inspection: return new V(5+side, .09f,61.9f);
                 case HotBridge: return Arm+Forward*2.5f+Across*side*1.15f+V.up*.09f;
+                case SeesawStage: return Breach-Forward*14.5f+Across*(i==0?1.45f:3.5f)+V.up*.09f;
                 default: return Crest-Forward*2+Across*side*.95f+V.up*.06f;
             }
         }
         internal static float Heading(int stage)=>stage switch
         {
-            3=>60, BenchStage=>90, RelayStage=>0, PhoneStage=>-85, Inspection=>-54, HotBridge=>-45, Descent=>135, _=>90
+            3=>60, BenchStage=>90, RelayStage=>0, PhoneStage=>-85, Inspection=>-54, HotBridge or SeesawStage=>-45, Descent=>135, _=>90
         };
-        internal static float Tilt(int stage)=>stage<=1?8:stage==HotBridge?-5:stage>=Descent?5:-2;
+        internal static float Tilt(int stage)=>stage<=1?8:stage==HotBridge?-5:stage>=SeesawStage?5:-2;
         internal static float Distance(V a,V b)
         {
             float x=a.x-b.x,z=a.z-b.z;

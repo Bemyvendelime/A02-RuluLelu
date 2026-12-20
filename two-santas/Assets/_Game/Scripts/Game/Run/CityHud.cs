@@ -1,4 +1,5 @@
 using TwoSantas.Core;
+using static TwoSantas.Game.CityRoute;
 using UnityEngine;
 
 namespace TwoSantas.Game
@@ -21,15 +22,29 @@ namespace TwoSantas.Game
         // The guest uses the same projection and safe margins on a 1280 x 720 canvas.
         void PlaceCityMarkers(Camera view,int viewer,float w,float h,bool invite=false,bool showHelp=false)
         {
-            markers[1].arrow=2; // no second objective
+            markers[1].arrow=2;
             markers[0]=Project(CityTarget(viewer),118);
             if(string.IsNullOrEmpty(CityLabel(viewer)))markers[0].arrow=2;
+            if(Stage==BenchStage&&!GiftReady)
+            {
+                if(OnBothBenches)markers[0].arrow=2;
+                else if(!BenchLit(0)&&!BenchLit(1))
+                {
+                    markers[1]=Project(BenchTarget(1-BenchLane(viewer)),118);
+                    Separate(ref markers[1],markers[0],224);
+                }
+            }
             var partner=actors[1-viewer];
-            var friend=Project(partner.Center+Vector3.up*(IsBelly(1-viewer)?.65f:1.53f),82);
-            var goal=markers[0];
-            if(goal.arrow!=2&&Mathf.Abs(goal.x-friend.x)<192&&Mathf.Abs(goal.y-friend.y)<40)
-                friend.y=goal.y+(goal.y>h-205?-41:41);
+            var friend=Project(partner.Center+Vector3.up*(IsBelly(1-viewer)?.65f:Stage==CityRoute.Inspection&&!CargoLoaded&&Caller==1-viewer?2.43f:1.53f),82);
+            Separate(ref friend,markers[0],192);
+            Separate(ref friend,markers[1],192);
             markers[2]=friend;
+
+            void Separate(ref Marker mark,Marker other,float width)
+            {
+                if(other.arrow==2||Mathf.Abs(other.x-mark.x)>=width||Mathf.Abs(other.y-mark.y)>=40)return;
+                mark.y=other.y+(other.y>h-205?-41:41);
+            }
 
             Marker Project(Vector3 world,float margin)
             {
@@ -62,7 +77,7 @@ namespace TwoSantas.Game
             {
                 var mark=markers[i];
                 if(mark.arrow==2)continue;
-                bool goal=i==0;
+                bool goal=i<2;
                 string text=goal?CityLabel(focus):$"{2-focus}P   {ShownKg(1-focus):0.0} kg";
                 if(mark.arrow!=0)text=mark.arrow<0?"<   "+text:text+"   >";
                 var rect=new Rect(mark.x-(goal?106:70),mark.y-16,goal?212:140,32);
@@ -86,18 +101,31 @@ namespace TwoSantas.Game
             Type(rect,text,size,color);
         }
 
-        void CityWeightCard(int i,float x,float h)
+        void CityWeightCard(int i,float x,float h,bool local)
         {
             float kg=ShownKg(i),y=h-84;
             int profile=CityProfile(i);
             Color accent=i==0?Coral:Mint;
             string state=profile<0?"누움":actors[i].IsRolling?$"{actors[i].RollSpeed:0.0} m/s":
                 profile>=5?"구르기":profile==4?"무거움":profile==2?"가벼움":"보통";
-            Paint(new Rect(x,y,266,52),Ink);
-            Paint(new Rect(x+14,y+11,66,29),i==0?Ruby:Pine);
-            Type(new Rect(x+14,y+11,66,29),$"{i+1}P  "+(focus==i?"나":"친구"),15,Cream);
-            Type(new Rect(x+80,y+7,106,37),$"{kg:0.0} kg",21,Cream);
-            Type(new Rect(x+183,y+11,72,29),state,15,accent);
+            bool active=local&&focus==i;
+            if(active)Paint(new Rect(x-2,y-2,270,56),Honey);
+            Paint(new Rect(x,y,266,52),active?(Color)new Color32(22,33,64,255):Ink);
+            if(local)
+            {
+                var badge=new Rect(x+10,y+9,93,34);
+                Paint(badge,i==0?Ruby:Pine);
+                Type(badge,$"{i+1}P  "+(active?"조작 중":"Tab 전환"),15,Cream);
+                Type(new Rect(x+104,y+7,94,37),$"{kg:0.0} kg",19,Cream);
+                Type(new Rect(x+198,y+11,62,29),state,14,accent);
+            }
+            else
+            {
+                Paint(new Rect(x+14,y+11,66,29),i==0?Ruby:Pine);
+                Type(new Rect(x+14,y+11,66,29),$"{i+1}P  "+(focus==i?"나":"친구"),15,Cream);
+                Type(new Rect(x+80,y+7,106,37),$"{kg:0.0} kg",21,Cream);
+                Type(new Rect(x+183,y+11,72,29),state,15,accent);
+            }
             float delta=CityDelta(i);
             if(delta==0)return;
             var tag=new Rect(x+21,y-39,224,32);
@@ -134,11 +162,15 @@ namespace TwoSantas.Game
             Paint(new Rect(243,38,2,24),Track);
             FitCityText(new Rect(248,22,116,56),ClockText,23,Honey);
 
-            float x=cx-181;
-            Paint(new Rect(x,22,362,56),Ink);
+            int locks=LockTotal;
+            float rail=Mathf.Min(100,locks*20);
+            float x=cx-(362+rail)*.5f;
+            Paint(new Rect(x,22,362+rail,56),Ink);
             GiftIcon(x+34,50,1.07f);
             Type(new Rect(x+58,22,52,56),"선물",17,Cream);
-            Type(new Rect(x+108,22,72,56),$"{GiftCount}/{CityStageCount}",22,Honey);
+            Type(new Rect(x+105,22,56,56),$"{GiftCount}/{GiftTotal}",22,Honey);
+            if(locks>0)LockStuds(x+166,rail,locks,LockCount);
+            x+=rail;
             Paint(new Rect(x+189,38,2,24),Track);
             Paint(new Rect(x+210,37,26,27),Crust);
             Paint(new Rect(x+211,36,24,24),Dough);
@@ -147,6 +179,21 @@ namespace TwoSantas.Game
             Paint(new Rect(x+216,51,4,4),Chocolate);
             Type(new Rect(x+241,22,52,56),"쿠키",17,Cream);
             Type(new Rect(x+292,22,54,56),$"{CookieCount}/{CookieTotal}",20,Cream);
+        }
+
+        void LockStuds(float left,float width,int count,int lit)
+        {
+            float stride=width/count,r=Mathf.Min(7,stride*.38f),core=r*.7f;
+            var recess=new Color32(10,18,38,255);
+            Paint(new Rect(left,37,width+10,26),recess);
+            for(int i=0;i<count;i++)
+            {
+                float x=left+5+(i+.5f)*stride;
+                bool on=i<lit;
+                Paint(new Rect(x-r,50-r,2*r,2*r),on?Crust:Track);
+                Paint(new Rect(x-core,50-core,2*core,2*core),on?Honey:Ink);
+                if(on)Paint(new Rect(x-r*.52f,50-r*.52f,r*.6f,r*.6f),Cream);
+            }
         }
 
         void CityCinema(float w,float h)
@@ -159,7 +206,7 @@ namespace TwoSantas.Game
             GiftIcon(48,mid,1+.1f*pulse);
             Spark(25,mid+6,3+3*pulse);
             Spark(70,mid-11,6-3*pulse);
-            Type(new Rect(77,h-bar,112,bar),$"선물   {GiftCount}/{CityStageCount}",18,Honey);
+            Type(new Rect(77,h-bar,112,bar),$"선물   {GiftCount}/{GiftTotal}",18,Honey);
             float reveal=Mathf.SmoothStep(0,1,(ShotTime-.5f)/.32f);
             Color gold=Color.Lerp(Color.black,Honey,reveal);
             Paint(new Rect(cx-210,mid,40,2),gold);
@@ -213,7 +260,7 @@ namespace TwoSantas.Game
             Type(new Rect(24,188,338,25),"B  던지기      F  펀치",16,Cream);
             Type(new Rect(24,215,338,25),"G  눕기 / 일어서기 / 당기기",16,Cream);
             Type(new Rect(24,242,338,25),"R  구간 재시도      Shift + R  처음부터",16,Cream);
-            Type(new Rect(24,277,338,28),Remote?"L  연결 종료":"Tab  교대      L  두 컴퓨터 연결",16,Honey);
+            Type(new Rect(24,277,338,28),Remote?"L  연결 종료":"Tab  전환     1  빨강 선택     2  초록 선택",16,Honey);
         }
 
         void CityHud(float w,float h,bool invite)
@@ -224,7 +271,7 @@ namespace TwoSantas.Game
 
             if(won||starved>=0)
             {
-                string result=won?"선물 10개를 모두 찾았다!":$"{starved+1}P 산타가 0 kg이 됐어요";
+                string result=won?$"선물 {GiftTotal}개를 모두 찾았다!":$"{starved+1}P 산타가 0 kg이 됐어요";
                 string record=won?$"두 산타의 기록   {CityElapsed:0.0}초":"두 산타가 함께 다시 도전해요";
                 Paint(new Rect(cx-228,cy-94,456,188),Ink);
                 Type(new Rect(cx-226,cy-80,452,58),result,32,Honey);
@@ -239,16 +286,27 @@ namespace TwoSantas.Game
                 Paint(new Rect(cx-2,cy-2,4,4),Cream);
                 DrawCityMarkers(w,h,invite);
             }
-            CityWeightCard(focus,24,h);
-            CityWeightCard(1-focus,w-290,h);
+            // Keep the two local seats fixed. Only the active outline changes sides.
+            bool local=!Remote;
+            int left=local?0:focus;
+            CityWeightCard(left,24,h,local);
+            CityWeightCard(1-left,w-290,h,local);
             string clue=CityHint(focus);
             bool hasClue=!string.IsNullOrWhiteSpace(clue);
             Paint(new Rect(cx-320,h-(hasClue?96:84),640,hasClue?74:52),Ink);
             if(hasClue)FitCityText(new Rect(cx-314,h-91,628,35),clue,19,Honey);
             string controls="WASD 이동    Space 점프    B 던지기    F 펀치    G 눕기";
-            if(!Remote)controls+="    Tab 교대";
-            controls+=help?"    H 닫기":"    H 조작법";
-            FitCityText(new Rect(cx-314,h-(hasClue?56:71),628,26),controls,15,Cream);
+            string helpKey=help?"H 닫기":"H 조작법";
+            float line=h-(hasClue?56:71);
+            if(local)
+            {
+                FitCityText(new Rect(cx-314,line,350,26),controls,15,Cream);
+                var swap=new Rect(cx+39,line+1,188,24);
+                Paint(swap,Honey);
+                FitCityText(swap,"Tab 전환    1 · 2 직접 선택",15,Ink);
+                Type(new Rect(cx+228,line,86,26),helpKey,15,Cream);
+            }
+            else FitCityText(new Rect(cx-314,line,628,26),controls+"    "+helpKey,15,Cream);
             string message=CityToast(focus);
             if(message.Length>0)
             {

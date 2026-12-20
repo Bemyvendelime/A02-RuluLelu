@@ -43,11 +43,11 @@ namespace TwoSantas.Game
         private Vector3 reboundKick;
         private bool UseGravity => !Body.isKinematic && (Pool.IsSurvival || Mass != 0 || State == SantaState.Starved);
 
-        internal void Assist(Vector3 velocity)
+        internal void Assist(Vector3 velocity, float duration = .48f)
         {
             CancelPose();
             Body.linearVelocity = velocity;
-            assistedUntil = Time.fixedTime + .48f;
+            assistedUntil = Time.fixedTime + duration;
         }
 
         internal bool PrepareBelly()
