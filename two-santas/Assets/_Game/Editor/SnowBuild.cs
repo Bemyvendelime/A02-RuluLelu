@@ -10,7 +10,12 @@ namespace TwoSantas.EditorTools
     public static class SnowBuild
     {
         [MenuItem("Two Santas/Build Mac")]
-        public static void Mac()
+        public static void Mac() => Build("Builds/Two Santas.app", BuildTarget.StandaloneOSX);
+
+        [MenuItem("Two Santas/Build Windows")]
+        public static void Windows() => Build("Builds/Windows/TwoSantas.exe", BuildTarget.StandaloneWindows64);
+
+        static void Build(string destination, BuildTarget target)
         {
             // The project generates its materials at runtime. Keep Lit in the player.
             const string path = "Assets/_Game/Resources/Coat.mat";
@@ -20,6 +25,7 @@ namespace TwoSantas.EditorTools
                 ProjectSetup.Run();
             var pipeline = (UniversalRenderPipelineAsset)GraphicsSettings.defaultRenderPipeline;
             var entry = IslandScene.Prepare();
+            Debug.Log("Two Santas entry scene: " + entry);
             bool island = entry != IslandScene.Winter;
             pipeline.msaaSampleCount = 4;
             pipeline.shadowDistance = island ? 105 : 42;
@@ -37,7 +43,7 @@ namespace TwoSantas.EditorTools
             PlayerSettings.macRetinaSupport = false;
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, "games.rululelu.twosantas");
             AssetDatabase.SaveAssets();
-            var report = BuildPipeline.BuildPlayer(new [] {entry}, "Builds/Two Santas.app", BuildTarget.StandaloneOSX, BuildOptions.None);
+            var report = BuildPipeline.BuildPlayer(new [] {entry}, destination, target, BuildOptions.None);
             if (report.summary.result != BuildResult.Succeeded) throw new Exception("Build failed: " + report.summary.result);
         }
     }

@@ -17,7 +17,13 @@ namespace TwoSantas.Game
         {
             if (!playCourse) { ResetArena(); return; }
             enabled = false;
-            gameObject.AddComponent<SnowRun>().IslandCity = islandCity;
+            if (OpeningMenu.BypassForAutomation()) BeginCourse();
+            else gameObject.AddComponent<OpeningMenu>().Initialize(BeginCourse);
+        }
+
+        private void BeginCourse()
+        {
+            if (!GetComponent<SnowRun>()) gameObject.AddComponent<SnowRun>().IslandCity = islandCity;
         }
 
         private void Update()
