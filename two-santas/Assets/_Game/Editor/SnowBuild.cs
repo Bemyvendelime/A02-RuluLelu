@@ -28,6 +28,7 @@ namespace TwoSantas.EditorTools
                 ProjectSetup.Run();
             var pipeline = (UniversalRenderPipelineAsset)GraphicsSettings.defaultRenderPipeline;
             var entry = IslandScene.Prepare();
+            Debug.Log("Two Santas entry scene: " + entry);
             bool island = entry != IslandScene.Winter;
             pipeline.msaaSampleCount = 4;
             pipeline.shadowDistance = island ? 105 : 42;
