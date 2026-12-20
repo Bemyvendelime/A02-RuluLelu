@@ -58,7 +58,7 @@ namespace TwoSantas.Game
                     x=left?margin:w-margin;
                     if(pt.z<0)y=h*.45f;
                 }
-                float top=showHelp&&x<480?346:invite&&x>w-536?213:104;
+                float top=showHelp&&x<528?356:invite&&x>w-536?213:104;
                 if(HeatActive)
                 {
                     if(Mathf.Abs(x-w*.5f)<212+margin)
@@ -80,7 +80,8 @@ namespace TwoSantas.Game
                 bool goal=i<2;
                 string text=goal?CityLabel(focus):$"{2-focus}P   {ShownKg(1-focus):0.0} kg";
                 if(mark.arrow!=0)text=mark.arrow<0?"<   "+text:text+"   >";
-                var rect=new Rect(mark.x-(goal?106:70),mark.y-16,goal?212:140,32);
+                float width=Mathf.Min(goal?212:140,CityTextWidth(text,16)+(goal&&GiftReady?52:24));
+                var rect=new Rect(mark.x-width*.5f,mark.y-15,width,30);
                 Paint(rect,goal?(GiftReady?Honey:Ink):focus==0?Pine:Ruby);
                 if(goal&&GiftReady)
                 {
@@ -88,47 +89,45 @@ namespace TwoSantas.Game
                     rect.xMin+=34;
                     rect.xMax-=7;
                 }
-                FitCityText(rect,text,goal?17:16,goal?(GiftReady?Ink:Honey):Cream);
+                FitCityText(rect,text,16,goal?(GiftReady?Ink:Honey):Cream);
             }
+        }
+
+        readonly GUIContent cityMeasure=new GUIContent();
+        float CityTextWidth(string text,int size)
+        {
+            style.fontSize=size;
+            style.fontStyle=FontStyle.Bold;
+            cityMeasure.text=text;
+            return style.CalcSize(cityMeasure).x;
         }
 
         void FitCityText(Rect rect,string text,int size,Color color)
         {
-            style.fontSize=size;
-            style.fontStyle=FontStyle.Bold;
-            float width=style.CalcSize(new GUIContent(text)).x;
+            float width=CityTextWidth(text,size);
             if(width>rect.width-14)size=Mathf.Max(12,Mathf.FloorToInt(size*(rect.width-14)/width));
             Type(rect,text,size,color);
         }
 
         void CityWeightCard(int i,float x,float h,bool local)
         {
-            float kg=ShownKg(i),y=h-84;
+            float kg=ShownKg(i),y=h-70;
             int profile=CityProfile(i);
             Color accent=i==0?Coral:Mint;
             string state=profile<0?"누움":actors[i].IsRolling?$"{actors[i].RollSpeed:0.0} m/s":
                 profile>=5?"구르기":profile==4?"무거움":profile==2?"가벼움":"보통";
-            bool active=local&&focus==i;
-            if(active)Paint(new Rect(x-2,y-2,270,56),Honey);
-            Paint(new Rect(x,y,266,52),active?(Color)new Color32(22,33,64,255):Ink);
-            if(local)
-            {
-                var badge=new Rect(x+10,y+9,93,34);
-                Paint(badge,i==0?Ruby:Pine);
-                Type(badge,$"{i+1}P  "+(active?"조작 중":"Tab 전환"),15,Cream);
-                Type(new Rect(x+104,y+7,94,37),$"{kg:0.0} kg",19,Cream);
-                Type(new Rect(x+198,y+11,62,29),state,14,accent);
-            }
-            else
-            {
-                Paint(new Rect(x+14,y+11,66,29),i==0?Ruby:Pine);
-                Type(new Rect(x+14,y+11,66,29),$"{i+1}P  "+(focus==i?"나":"친구"),15,Cream);
-                Type(new Rect(x+80,y+7,106,37),$"{kg:0.0} kg",21,Cream);
-                Type(new Rect(x+183,y+11,72,29),state,15,accent);
-            }
+            bool active=focus==i;
+            Color team=i==0?Ruby:Pine;
+            Paint(new Rect(x,y,250,48),active?Cream:Ink);
+            var badge=new Rect(x+6,y+6,86,36);
+            Paint(badge,team);
+            string role=local?(active?"조작 중":"Tab 전환"):(active?"나":"친구");
+            FitCityText(badge,$"{i+1}P  {role}",15,Cream);
+            Type(new Rect(x+92,y,94,48),$"{kg:0.0} kg",20,active?Ink:Cream);
+            FitCityText(new Rect(x+181,y,67,48),state,15,active?team:accent);
             float delta=CityDelta(i);
             if(delta==0)return;
-            var tag=new Rect(x+21,y-39,224,32);
+            var tag=new Rect(x+72,y-39,106,32);
             Paint(tag,Ink);
             Type(tag,$"{delta:+0.#;-0.#} kg",18,delta<0?Honey:Mint);
         }
@@ -157,42 +156,41 @@ namespace TwoSantas.Game
 
         void CityHeader(float cx)
         {
-            Paint(new Rect(24,22,348,56),Ink);
-            FitCityText(new Rect(34,22,207,56),CityTitle,19,Cream);
-            Paint(new Rect(243,38,2,24),Track);
-            FitCityText(new Rect(248,22,116,56),ClockText,23,Honey);
+            Paint(new Rect(24,22,305,46),Ink);
+            Type(new Rect(29,22,44,46),$"{Stage+1:00}",18,Honey);
+            style.alignment=TextAnchor.MiddleLeft;
+            FitCityText(new Rect(79,22,149,46),CityTitle,18,Cream);
+            style.alignment=TextAnchor.MiddleCenter;
+            Paint(new Rect(233,34,1,22),Track);
+            Type(new Rect(234,22,95,46),ClockText,20,Cream);
 
             int locks=LockTotal;
-            float rail=Mathf.Min(100,locks*20);
-            float x=cx-(362+rail)*.5f;
-            Paint(new Rect(x,22,362+rail,56),Ink);
-            GiftIcon(x+34,50,1.07f);
-            Type(new Rect(x+58,22,52,56),"선물",17,Cream);
-            Type(new Rect(x+105,22,56,56),$"{GiftCount}/{GiftTotal}",22,Honey);
-            if(locks>0)LockStuds(x+166,rail,locks,LockCount);
+            float rail=Mathf.Min(100,locks*19);
+            float x=cx-(216+rail)*.5f;
+            Paint(new Rect(x,22,216+rail,46),Ink);
+            GiftIcon(x+28,45,.88f);
+            Type(new Rect(x+43,22,54,46),$"{GiftCount}/{GiftTotal}",20,Honey);
+            if(locks>0)LockStuds(x+96,rail,locks,LockCount);
             x+=rail;
-            Paint(new Rect(x+189,38,2,24),Track);
-            Paint(new Rect(x+210,37,26,27),Crust);
-            Paint(new Rect(x+211,36,24,24),Dough);
-            Paint(new Rect(x+217,41,5,5),Chocolate);
-            Paint(new Rect(x+225,46,5,5),Chocolate);
-            Paint(new Rect(x+216,51,4,4),Chocolate);
-            Type(new Rect(x+241,22,52,56),"쿠키",17,Cream);
-            Type(new Rect(x+292,22,54,56),$"{CookieCount}/{CookieTotal}",20,Cream);
+            Paint(new Rect(x+108,34,1,22),Track);
+            Paint(new Rect(x+125,34,22,24),Crust);
+            Paint(new Rect(x+125,33,22,22),Dough);
+            Paint(new Rect(x+130,37,5,5),Chocolate);
+            Paint(new Rect(x+138,42,5,5),Chocolate);
+            Paint(new Rect(x+130,47,4,4),Chocolate);
+            Type(new Rect(x+149,22,54,46),$"{CookieCount}/{CookieTotal}",20,Cream);
         }
 
         void LockStuds(float left,float width,int count,int lit)
         {
-            float stride=width/count,r=Mathf.Min(7,stride*.38f),core=r*.7f;
-            var recess=new Color32(10,18,38,255);
-            Paint(new Rect(left,37,width+10,26),recess);
+            float stride=width/count,r=Mathf.Min(6,stride*.38f),core=r*.7f;
             for(int i=0;i<count;i++)
             {
-                float x=left+5+(i+.5f)*stride;
+                float x=left+(i+.5f)*stride;
                 bool on=i<lit;
-                Paint(new Rect(x-r,50-r,2*r,2*r),on?Crust:Track);
-                Paint(new Rect(x-core,50-core,2*core,2*core),on?Honey:Ink);
-                if(on)Paint(new Rect(x-r*.52f,50-r*.52f,r*.6f,r*.6f),Cream);
+                Paint(new Rect(x-r,45-r,2*r,2*r),on?Crust:Track);
+                Paint(new Rect(x-core,45-core,2*core,2*core),on?Honey:Ink);
+                if(on)Paint(new Rect(x-r*.52f,45-r*.52f,r*.6f,r*.6f),Cream);
             }
         }
 
@@ -253,14 +251,30 @@ namespace TwoSantas.Game
 
         void CityControls()
         {
-            Paint(new Rect(24,88,338,230),Ink);
-            Type(new Rect(24,98,338,30),"조작법     ·     H 닫기",18,Honey);
-            Type(new Rect(24,134,338,25),"WASD  이동      Space  점프",16,Cream);
-            Type(new Rect(24,161,338,25),"클릭  시점      C  방향 보기      Esc  커서",16,Cream);
-            Type(new Rect(24,188,338,25),"B  던지기      F  펀치",16,Cream);
-            Type(new Rect(24,215,338,25),"G  눕기 / 일어서기 / 당기기",16,Cream);
-            Type(new Rect(24,242,338,25),"R  구간 재시도      Shift + R  처음부터",16,Cream);
-            Type(new Rect(24,277,338,28),Remote?"L  연결 종료":"Tab  전환     1  빨강 선택     2  초록 선택",16,Honey);
+            Paint(new Rect(24,80,374,251),Ink);
+            style.alignment=TextAnchor.MiddleLeft;
+            Type(new Rect(44,88,160,32),"조작법",19,Cream);
+            Type(new Rect(320,88,72,32),"H   닫기",15,Honey);
+            Paint(new Rect(44,125,334,1),Track);
+            Row(0,"WASD","이동","Space","점프");
+            Row(1,"클릭","시점 조작","Esc","커서 표시");
+            Row(2,"Q / E","좌우 회전","C","방향 보기");
+            Row(3,"B","던지기","F","펀치");
+            Row(4,"G","눕기 / 일어서기 / 당기기");
+            Row(5,"R","재시도","Shift + R","처음부터");
+            if(Remote)Row(6,"L","연결 종료");
+            else Row(6,"Tab","산타 전환","1 / 2","빨강 / 초록");
+            style.alignment=TextAnchor.MiddleCenter;
+
+            void Row(int i,string key,string action,string key2=null,string action2=null)
+            {
+                float y=132+27*i;
+                Type(new Rect(44,y,61,27),key,15,Honey);
+                Type(new Rect(110,y,270,27),action,16,Cream,false);
+                if(key2==null)return;
+                Type(new Rect(216,y,77,27),key2,15,Honey);
+                Type(new Rect(296,y,97,27),action2,16,Cream,false);
+            }
         }
 
         void CityHud(float w,float h,bool invite)
@@ -286,33 +300,19 @@ namespace TwoSantas.Game
                 Paint(new Rect(cx-2,cy-2,4,4),Cream);
                 DrawCityMarkers(w,h,invite);
             }
-            // Keep the two local seats fixed. Only the active outline changes sides.
+            // Keep the two local seats fixed. The cream card follows the active player.
             bool local=!Remote;
             int left=local?0:focus;
             CityWeightCard(left,24,h,local);
-            CityWeightCard(1-left,w-290,h,local);
-            string clue=CityHint(focus);
-            bool hasClue=!string.IsNullOrWhiteSpace(clue);
-            Paint(new Rect(cx-320,h-(hasClue?96:84),640,hasClue?74:52),Ink);
-            if(hasClue)FitCityText(new Rect(cx-314,h-91,628,35),clue,19,Honey);
-            string controls="WASD 이동    Space 점프    B 던지기    F 펀치    G 눕기";
-            string helpKey=help?"H 닫기":"H 조작법";
-            float line=h-(hasClue?56:71);
-            if(local)
-            {
-                FitCityText(new Rect(cx-314,line,350,26),controls,15,Cream);
-                var swap=new Rect(cx+39,line+1,188,24);
-                Paint(swap,Honey);
-                FitCityText(swap,"Tab 전환    1 · 2 직접 선택",15,Ink);
-                Type(new Rect(cx+228,line,86,26),helpKey,15,Cream);
-            }
-            else FitCityText(new Rect(cx-314,line,628,26),controls+"    "+helpKey,15,Cream);
+            CityWeightCard(1-left,w-274,h,local);
             string message=CityToast(focus);
-            if(message.Length>0)
+            string clue=message.Length>0?message:!started?"클릭으로 시작     WASD 이동     Space 점프":CityHint(focus);
+            if(!string.IsNullOrWhiteSpace(clue))
             {
-                var toast=new Rect(cx-270,h-135,540,32);
-                Paint(toast,Ink);
-                FitCityText(toast,message,16,Mint);
+                float width=Mathf.Min(630,CityTextWidth(clue,18)+40);
+                var line=new Rect(cx-width*.5f,h-66,width,40);
+                Paint(line,Ink);
+                FitCityText(line,clue,18,message.Length>0?Mint:Honey);
             }
             if(help)CityControls();
         }

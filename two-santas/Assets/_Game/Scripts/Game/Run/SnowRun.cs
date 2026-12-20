@@ -94,7 +94,7 @@ namespace TwoSantas.Game
             NewRun();
             var args=Environment.GetCommandLineArgs();
             if(IslandCity&&Array.IndexOf(args,"-seesaw")>=0)StartAtSeesaw();
-            if(IslandCity&&Array.IndexOf(args,"-stageMenu")>=0)OpenStageMenu();
+            if(IslandCity&&(OpeningMenu.TakeStageShortcut()||Array.IndexOf(args,"-stageMenu")>=0))OpenStageMenu();
             bool survival=Array.IndexOf(args,"-santaSurvival")>=0;
             if(survival||Array.IndexOf(args,"-santaCapture")>=0)
             {

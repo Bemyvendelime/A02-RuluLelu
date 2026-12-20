@@ -14,14 +14,18 @@ namespace TwoSantas.Game
         internal bool AutoAdvance { get; private set; } = true;
         internal const float PageSeconds = 4.5f;
         const float W = 1600, H = 900;
-        readonly Rect[] menuRects = {
-            new Rect(103, 420, 365, 106), new Rect(124, 548, 290, 74),
-            new Rect(124, 640, 290, 74), new Rect(126, 733, 310, 45)
-        };
+        // Keep the original action indices, with replay beside start and exit last.
+        static readonly int[] MenuOrder = { 0, 3, 1, 2 };
+        static readonly string[] MenuLabels = { "게임 시작", "설정", "게임 종료", "이야기 다시 보기" };
+        static Rect MenuRect(int row) => new Rect(96, 383 + row * 80, 425, 71);
+        static readonly Rect StageRect = new Rect(96, 756, 229, 60);
         readonly Color paper = new Color32(249, 241, 218, 255);
         readonly Color ink = new Color32(36, 65, 60, 255);
         readonly Color pine = new Color32(22, 102, 87, 255);
-        readonly Color gold = new Color32(244, 192, 79, 255);
+        readonly Color gold = new Color32(255, 207, 111, 255);
+        readonly Color spruce = new Color32(18, 59, 56, 255);
+        readonly Color berry = new Color32(182, 43, 54, 255);
+        readonly Color cream = new Color32(255, 246, 218, 255);
         Texture2D title, storyboard;
         Font font;
         GUIStyle label;
@@ -30,9 +34,18 @@ namespace TwoSantas.Game
         Camera menuCamera;
         Action beginCourse;
         float elapsed, pageFade, enterFade, selectedVolume;
-        bool replay, destroying;
+        bool replay, destroying, legacyArt, canChoose, chooseStage;
+        static bool stageShortcut;
+        Vector2 pointer;
         int selection;
         KeyCode heldKey;
+
+        public static bool TakeStageShortcut()
+        {
+            bool open = stageShortcut;
+            stageShortcut = false;
+            return open;
+        }
 
         public static bool BypassForAutomation()
         {
@@ -45,7 +58,11 @@ namespace TwoSantas.Game
         public void Initialize(Action start)
         {
             beginCourse = start;
-            title = Resources.Load<Texture2D>("Opening/Title");
+            stageShortcut = false;
+            canChoose = TryGetComponent<GameRoot>(out var root) && root.islandCity;
+            title = Resources.Load<Texture2D>("Opening/Parcel");
+            legacyArt = !title;
+            if (legacyArt) title = Resources.Load<Texture2D>("Opening/Title");
             storyboard = Resources.Load<Texture2D>("Opening/Story");
             State = ScreenState.Title;
             enterFade = 1;
@@ -103,9 +120,10 @@ namespace TwoSantas.Game
             bool back = pad?.buttonEast.wasPressedThisFrame == true;
             if (State == ScreenState.Title)
             {
-                if (pad?.dpad.down.wasPressedThisFrame == true) selection = (selection + 1) % 4;
-                if (pad?.dpad.up.wasPressedThisFrame == true) selection = (selection + 3) % 4;
-                if (confirm) ActivateMenu(selection);
+                if (pad?.dpad.down.wasPressedThisFrame == true) MoveSelection(1);
+                if (pad?.dpad.up.wasPressedThisFrame == true) MoveSelection(-1);
+                if (pad?.buttonWest.wasPressedThisFrame == true) ChooseStage();
+                else if (confirm) ActivateMenu(selection);
             }
             else if (State == ScreenState.Settings)
             {
@@ -138,9 +156,10 @@ namespace TwoSantas.Game
             bool back = e.keyCode == KeyCode.Escape;
             if (State == ScreenState.Title)
             {
-                if (e.keyCode == KeyCode.DownArrow || e.keyCode == KeyCode.Tab) selection = (selection + 1) % 4;
-                if (e.keyCode == KeyCode.UpArrow) selection = (selection + 3) % 4;
-                if (confirm) ActivateMenu(selection);
+                if (e.keyCode == KeyCode.DownArrow || e.keyCode == KeyCode.Tab) MoveSelection(1);
+                if (e.keyCode == KeyCode.UpArrow) MoveSelection(-1);
+                if (e.keyCode == KeyCode.M) ChooseStage();
+                else if (confirm) ActivateMenu(selection);
             }
             else if (State == ScreenState.Settings)
             {
@@ -156,6 +175,20 @@ namespace TwoSantas.Game
                 else if (confirm || e.keyCode == KeyCode.Space || e.keyCode == KeyCode.RightArrow) Next();
             }
             e.Use();
+        }
+
+        void MoveSelection(int step)
+        {
+            int count = MenuOrder.Length;
+            selection = MenuOrder[(Array.IndexOf(MenuOrder, selection) + step + count) % count];
+        }
+
+        void ChooseStage()
+        {
+            if (!canChoose || State != ScreenState.Title) return;
+            chooseStage = true;
+            State = ScreenState.Leaving;
+            StartCoroutine(EnterGame());
         }
 
         internal void ActivateMenu(int index)
@@ -209,6 +242,7 @@ namespace TwoSantas.Game
             Cursor.visible = true;
             // Wait a frame so the menu click/confirm key cannot become a gameplay input.
             yield return null;
+            stageShortcut = chooseStage;
             beginCourse?.Invoke();
             Debug.Log("OPENING completed; course started once.");
             enabled = false;
@@ -229,10 +263,11 @@ namespace TwoSantas.Game
         void Styles()
         {
             if (label != null) return;
-            label = new GUIStyle(GUI.skin.label) { font = font, alignment = TextAnchor.MiddleLeft, wordWrap = true, richText = false };
+            label = new GUIStyle(GUI.skin.label) { font = font, alignment = TextAnchor.MiddleLeft, wordWrap = false, richText = false, padding = new RectOffset() };
         }
         void Fill(Rect rect, Color color, float radius = 0)
         {
+            if (QualitySettings.activeColorSpace == ColorSpace.Linear) color = color.linear;
             GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, color, 0, radius);
         }
         void Text(Rect rect, string content, int size, Color color, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft)
@@ -254,30 +289,114 @@ namespace TwoSantas.Game
             Styles();
             GUI.depth = -1000;
             GUI.color = Color.white;
-            Fill(new Rect(0, 0, Screen.width, Screen.height), State == ScreenState.Story ? paper : ink);
+            bool story = State == ScreenState.Story || (State == ScreenState.Leaving && !chooseStage);
+            Fill(new Rect(0, 0, Screen.width, Screen.height), story ? paper : spruce);
             float scale = Mathf.Min(Screen.width / W, Screen.height / H);
             Matrix4x4 original = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - W * scale) / 2, (Screen.height - H * scale) / 2), Quaternion.identity, Vector3.one * scale);
-            if (State == ScreenState.Story || State == ScreenState.Leaving) DrawStory();
+            if (story) DrawStory();
             else DrawTitle();
             if (State == ScreenState.Settings) DrawSettings();
             if (enterFade > 0) Fill(new Rect(0, 0, W, H), new Color(0, 0, 0, enterFade));
             GUI.matrix = original;
             GUI.color = Color.white;
         }
+        // Keep pivot coordinates in the same 1600 × 900 space as the menu.
+        static void RotateMark(float degrees, Vector2 point)
+        {
+            Vector3 pivot = point;
+            GUI.matrix *= Matrix4x4.TRS(pivot, Quaternion.Euler(0, 0, degrees), Vector3.one)
+                * Matrix4x4.Translate(-pivot);
+        }
+        void Star(float x, float y, float r, Color color)
+        {
+            Fill(new Rect(x - 1, y - r, 2, 2 * r), color);
+            Fill(new Rect(x - r, y - 1, 2 * r, 2), color);
+            var previous = GUI.matrix;
+            RotateMark(45, new Vector2(x, y));
+            float a = r * .4f;
+            Fill(new Rect(x - a, y - a, 2 * a, 2 * a), color);
+            GUI.matrix = previous;
+        }
+
+        // A tilted parcel printed beside the first line of the masthead.
+        void ParcelMark()
+        {
+            var previous = GUI.matrix;
+            RotateMark(12, new Vector2(522, 184));
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var turn = GUI.matrix;
+                RotateMark(30 * s, new Vector2(522, 162));
+                Fill(new Rect(522 + 14 * s - 17, 144, 34, 21), gold, 10);
+                Fill(new Rect(522 + 14 * s - 12, 149, 24, 11), spruce, 6);
+                GUI.matrix = turn;
+            }
+            Fill(new Rect(488, 166, 68, 52), berry, 5);
+            Fill(new Rect(483, 162, 78, 15), berry, 3);
+            Fill(new Rect(488, 175, 68, 4), new Color32(119, 37, 42, 255));
+            Fill(new Rect(516, 161, 12, 57), gold, 2);
+            Fill(new Rect(513, 154, 18, 12), gold, 5);
+            GUI.matrix = previous;
+            Star(563, 134, 11, gold);
+            Star(472, 207, 7, cream);
+        }
+
+        void Headline(string text, int size, float y, float width, Color color)
+        {
+            label.fontStyle = FontStyle.Bold;
+            label.fontSize = size;
+            float measured = label.CalcSize(new GUIContent(text)).x;
+            if (measured > width) size = Mathf.FloorToInt(size * width / measured);
+            Text(new Rect(92, y - 64, width + 12, 128), text, size, color, true);
+        }
+
         void DrawTitle()
         {
-            if (title) GUI.DrawTexture(new Rect(0, 0, W, H), title, ScaleMode.StretchToFill);
-            else { Fill(new Rect(0, 0, W, H), pine); Text(new Rect(100, 140, 900, 180), "두 산타와 열 개의 선물", 65, paper, true); }
-            if (State != ScreenState.Title) return;
-            for (int i = 0; i < menuRects.Length; i++)
+            if (title && !legacyArt) GUI.DrawTexture(new Rect(0, 0, W, H), title, ScaleMode.StretchToFill, false);
+            else if (title)
             {
-                Rect rect = menuRects[i];
-                bool hover = rect.Contains(Event.current.mousePosition);
-                if (hover) Fill(rect, new Color(1, 1, 1, .12f), 38);
-                if (selection == i) Fill(new Rect(rect.x - 19, rect.center.y - 5, 10, 10), gold, 5);
-                if (!title) Text(rect, new[] {"게임 시작", "설정", "종료", "이야기 다시 보기"}[i], 30, paper, true);
-                if (GUI.Button(rect, GUIContent.none, GUIStyle.none)) ActivateMenu(i);
+                // The original team illustration has baked-in controls on the left.
+                GUI.DrawTextureWithTexCoords(new Rect(640, 0, 960, H), title, new Rect(.4f, 0, .6f, 1));
+                Fill(new Rect(636, 0, 4, H), gold);
+            }
+            Headline("두 산타와", 104, 173, 358, cream);
+            Headline("여섯 개의 선물", 88, 277, 496, gold);
+            ParcelMark();
+
+            bool interactive = State == ScreenState.Title;
+            Vector2 mouse = Event.current.mousePosition;
+            // A stationary mouse must never steal focus from a keyboard or gamepad.
+            if (interactive && pointer != mouse)
+            {
+                pointer = mouse;
+                for (int row = 0; row < MenuOrder.Length; row++)
+                    if (MenuRect(row).Contains(mouse)) selection = MenuOrder[row];
+            }
+            for (int row = 0; row < MenuOrder.Length; row++)
+            {
+                Rect r = MenuRect(row);
+                int action = MenuOrder[row];
+                bool active = selection == action;
+                if (active)
+                {
+                    Fill(r, gold, 11);
+                    Fill(new Rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4), berry, 9);
+                    Star(r.x + 37, r.center.y, 13, gold);
+                    Text(new Rect(r.xMax - 70, r.y, 60, r.height), "→", 32, gold, true, TextAnchor.MiddleCenter);
+                }
+                else Fill(new Rect(r.x + 33, r.center.y - 1, 9, 2), gold);
+                Text(new Rect(r.x + 70, r.y, 277, r.height), MenuLabels[action], 31, cream, true);
+                if (interactive && GUI.Button(r, GUIContent.none, GUIStyle.none)) ActivateMenu(action);
+            }
+            if (canChoose)
+            {
+                bool hover = interactive && StageRect.Contains(mouse);
+                var key = new Rect(StageRect.x, StageRect.y + 10, 46, 40);
+                Fill(key, hover ? cream : gold, 7);
+                Text(key, "M", 23, spruce, true, TextAnchor.MiddleCenter);
+                Text(new Rect(StageRect.x + 61, StageRect.y, 160, 60), "구간 선택", 24, hover ? cream : gold, true);
+                if (interactive && GUI.Button(StageRect, GUIContent.none, GUIStyle.none)) ChooseStage();
             }
         }
         void DrawStory()

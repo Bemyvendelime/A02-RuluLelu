@@ -54,9 +54,29 @@ namespace TwoSantas.Game
             return part.transform;
         }
 
+        private Material wool;
+
+        internal Material Wool
+        {
+            get
+            {
+                if (wool) return wool;
+                wool = new Material(shader)
+                {
+                    name = "Winter wool",
+                    mainTexture = Resources.Load<Texture2D>("Tailor/Wool"),
+                    enableInstancing = true
+                };
+                if (wool.HasProperty("_Smoothness")) wool.SetFloat("_Smoothness", .2f);
+                if (wool.HasProperty("_Glossiness")) wool.SetFloat("_Glossiness", .2f);
+                return wool;
+            }
+        }
+
         private void OnDestroy()
         {
             foreach (var material in materials.Values) Destroy(material);
+            if (wool) Destroy(wool);
             Destroy(Ball);
             Destroy(Cube);
             Destroy(Cone);

@@ -9,9 +9,9 @@ namespace TwoSantas.Game
         Texture2D pill;
         Font font;
         GUIStyle style;
-        static readonly Color Ink=new Color32(22,33,64,242),Cream=new Color32(255,249,225,255),
-            Honey=new Color32(255,210,83,255),Ruby=new Color32(207,43,68,255),Pine=new Color32(0,126,103,255),
-            Coral=new Color32(255,116,125,255),Mint=new Color32(92,241,196,255),Track=new Color32(75,89,118,255);
+        static readonly Color Ink=new Color32(16,48,49,242),Cream=new Color32(255,248,226,255),
+            Honey=new Color32(255,206,115,255),Ruby=new Color32(167,42,61,255),Pine=new Color32(19,100,81,255),
+            Coral=new Color32(255,157,151,255),Mint=new Color32(153,232,199,255),Track=new Color32(95,128,120,255);
         string ClockText => $"{(int)clock/60:00}:{(int)clock%60:00}";
         string Hint => won?"두 산타 탈출 성공!":expired?"시간 초과":transition>0?"별이 켜졌어요!":
             !started?"클릭으로 시작     ·     F 펀치로 친구에게서 15 kg 가져오기":
@@ -24,7 +24,7 @@ namespace TwoSantas.Game
         {
             if(IslandCity&&QualitySettings.activeColorSpace==ColorSpace.Linear)c=c.linear;
             GUI.color=Color.white;
-            GUI.DrawTexture(r,pill,ScaleMode.StretchToFill,true,0,c,0,Mathf.Min(r.height/2,19));
+            GUI.DrawTexture(r,pill,ScaleMode.StretchToFill,true,0,c,0,Mathf.Min(Mathf.Min(r.height,r.width)*.5f,IslandCity&&r.width>32?7:19));
             GUI.color=Color.white;
         }
         void Type(Rect r,string message,int size,Color color,bool bold=true)
@@ -115,8 +115,21 @@ namespace TwoSantas.Game
         }
         void LinkHud(float w,bool invite)
         {
-            Paint(new Rect(w-237,22,213,56),Ink);
-            Type(new Rect(w-237,22,213,56),Remote?"2P 연결됨   ·   L 종료":link==null?"L    두 컴퓨터 연결":"L    초대 취소",18,Remote?Honey:Cream);
+            if(IslandCity)
+            {
+                var b=StageButton(w);
+                Paint(new Rect(b.x,b.y,w-b.x-24,b.height),Ink);
+                DrawStageButton(w);
+                Paint(new Rect(b.xMax,34,1,22),Track);
+                FitCityText(new Rect(b.xMax+1,22,165,46),Remote?"2P 연결됨   L 종료":"L   "+(link==null?"두 컴퓨터 연결":"초대 취소"),16,Remote?Mint:Cream);
+                Paint(new Rect(w-123,34,1,22),Track);
+                Type(new Rect(w-122,22,98,46),help?"H   닫기":"H   조작법",16,Honey);
+            }
+            else
+            {
+                Paint(new Rect(w-237,22,213,56),Ink);
+                Type(new Rect(w-237,22,213,56),Remote?"2P 연결됨   ·   L 종료":link==null?"L    두 컴퓨터 연결":"L    초대 취소",18,Remote?Honey:Cream);
+            }
             if(!invite)return;
             Paint(new Rect(w-410,86,386,101),Ink);
             Type(new Rect(w-410,90,386,41),link==null?"연결을 열 수 없어요":link.Address,21,Honey);
@@ -143,11 +156,7 @@ namespace TwoSantas.Game
                 else
                 {
                     CityHud(w,h,invite);
-                    if(!Cutscene)
-                    {
-                        DrawStageButton(w);
-                        LinkHud(w,invite);
-                    }
+                    if(!Cutscene)LinkHud(w,invite);
                     FinishCityHud(w,h);
                 }
                 GUI.matrix=Matrix4x4.identity;

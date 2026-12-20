@@ -44,7 +44,7 @@ namespace TwoSantas.Game
             SyncCityGuestView();
         }
 
-        static Rect StageButton(float w)=>new Rect(w-392,22,143,56);
+        static Rect StageButton(float w)=>new Rect(w-406,22,117,46);
         static Rect StageCell(float w,float h,int i)
             =>new Rect(w*.5f-359+(i/6)*365,h*.5f-171+(i%6)*62,353,52);
         static Vector2 MenuPointer(out float w,out float h)
@@ -132,38 +132,41 @@ namespace TwoSantas.Game
         {
             Rect b=StageButton(w);
             bool hover=Cursor.lockState!=CursorLockMode.Locked&&b.Contains(MenuPointer(out _,out _));
-            Paint(b,hover?Honey:Ink);
-            Type(b,"M  구간 선택",17,hover?Ink:Honey);
+            if(hover)Paint(b,Honey);
+            Type(b,"M   구간 선택",16,hover?Ink:Cream);
         }
         void DrawStageMenu(float w,float h)
         {
             float x=w*.5f,y=h*.5f;
-            GUI.DrawTexture(new Rect(0,0,w,h),pill,ScaleMode.StretchToFill,false,0,
-                new Color(.015f,.022f,.052f,.56f),0,0);
-            Paint(new Rect(x-385,y-265,770,530),new Color32(19,30,54,255));
-            GiftIcon(x-333,y-220,1.22f);
-            Type(new Rect(x-305,y-247,133,54),"구간 선택",27,Cream);
-            Type(new Rect(x+92,y-240,267,41),"방향키로 이동    ·    Enter로 시작",16,Cream,false);
+            GUI.DrawTexture(new Rect(0,0,w,h),pill,ScaleMode.StretchToFill,true,0,
+                new Color(.01f,.025f,.024f,.60f),0,0);
+            Paint(new Rect(x-385,y-265,770,530),Cream);
+            Paint(new Rect(x-385,y-265,770,80),Ink);
+            GiftIcon(x-333,y-225,1.12f);
+            Type(new Rect(x-305,y-252,133,54),"구간 선택",27,Cream);
+            Type(new Rect(x+92,y-245,267,41),"방향키로 이동    ·    Enter로 시작",16,Honey,false);
+            Color rule=new Color32(205,198,176,255);
+            Paint(new Rect(x-.5f,y-160,1,340),rule);
             for(int i=0;i<=CityStageCount;i++)
             {
                 bool active=stageChoice==i,back=i==CityStageCount;
                 var r=StageCell(w,h,i);
-                var fg=active?Ink:Cream;
-                Paint(r,active?Honey:back?Pine:new Color32(45,61,92,255));
+                var fg=active?Cream:Ink;
+                if(active)Paint(r,Ruby);
+                if(i%6!=5)Paint(new Rect(r.x+12,r.yMax+5,r.width-24,1),rule);
                 if(back)
                 {
-                    Type(r,"Esc   이어서 하기",18,fg);
+                    Type(r,"Esc   이어서 하기",18,active?Cream:Pine);
                     continue;
                 }
-                Paint(new Rect(r.x+10,r.y+8,44,36),active?Ink:Track);
-                Type(new Rect(r.x+10,r.y+8,44,36),$"{i+1:00}",17,active?Honey:Cream);
+                Type(new Rect(r.x+10,r.y+8,44,36),$"{i+1:00}",17,active?Honey:Pine);
                 style.alignment=TextAnchor.MiddleLeft;
                 Type(new Rect(r.x+68,r.y,226,52),StageNames[i],18,fg);
                 style.alignment=TextAnchor.MiddleCenter;
-                if(i==Stage)Type(new Rect(r.xMax-62,r.y,54,52),"현재",15,active?Pine:Mint);
+                if(i==Stage)Type(new Rect(r.xMax-62,r.y,54,52),"현재",15,active?Cream:Ruby);
             }
             Type(new Rect(x-355,y+205,710,40),
-                Remote?"선택한 구간에서 두 플레이어가 함께 다시 시작해요":"선택한 구간의 체중과 쿠키로 새로 시작해요",16,Mint,false);
+                Remote?"선택한 구간에서 두 플레이어가 함께 다시 시작해요":"선택한 구간의 체중과 쿠키로 새로 시작해요",16,Pine,false);
         }
     }
 }

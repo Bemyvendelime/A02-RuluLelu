@@ -136,6 +136,8 @@ namespace TwoSantas.Game
         IEnumerator CityTour()
         {
             Time.captureFramerate=30;
+            var middle=(actors[0].Feet+actors[1].Feet)*.5f;
+            yield return CityView("pair",middle+new V(3.2f,1.32f,.05f),middle+V.up*.96f);
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-stageCheck")>=0)
             {
                 yield return InspectStageMenu();

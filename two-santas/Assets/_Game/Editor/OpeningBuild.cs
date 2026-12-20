@@ -7,10 +7,11 @@ namespace TwoSantas.EditorTools
     {
         public static void Windows()
         {
-            foreach (string name in new[] {"Title", "Story"})
+            foreach (string name in new[] {"Parcel", "Title", "Story"})
             {
                 string path = "Assets/_Game/Resources/Opening/" + name + ".png";
                 var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (!importer && name == "Parcel") continue;
                 if (!importer) throw new System.InvalidOperationException("Missing opening art: " + path);
                 importer.textureType = TextureImporterType.Default;
                 importer.sRGBTexture = true;

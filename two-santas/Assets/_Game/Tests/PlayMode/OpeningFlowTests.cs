@@ -20,6 +20,7 @@ namespace TwoSantas.Tests.Play
             menu.Initialize(() => starts++);
             yield return null;
             Assert.That(starts, Is.Zero, "The title must not start gameplay.");
+            Assert.That(Resources.Load<Texture2D>("Opening/Parcel"), Is.Not.Null);
             Assert.That(Resources.Load<Texture2D>("Opening/Title"), Is.Not.Null);
             Assert.That(Resources.Load<Texture2D>("Opening/Story"), Is.Not.Null);
             menu.SendMessage("BeginStory", true);

@@ -8,14 +8,15 @@ namespace TwoSantas.Game
     {
         private Santa santa;
         private Palette art;
-        private Transform suit, collar, head, beard, hat, shadow;
+        private Transform suit, collar, tail, head, beard, hat, shadow;
         private readonly Transform[] arms = new Transform[2], boots = new Transform[2];
         private float punchTime = -1, hitTime = -1, stride;
-        private SantaTailor tailor;
         private Transform eyes;
         private float visualRadius, blinkPhase;
         private Quaternion spin = Quaternion.identity;
         private float tuck, collapse, brace, springTime = -1;
+        private Vector3 gait, lastCenter;
+        private float air, fallSpeed, landedAt = -1, landingWeight, capLag;
         private Transform[] streaks;
 
         public void Bind(Santa santa)
@@ -24,11 +25,12 @@ namespace TwoSantas.Game
             art = santa.GetComponentInParent<Palette>();
             if (!art) art = gameObject.AddComponent<Palette>();
             bool red = santa.Id == SantaId.Red;
-            tailor = new SantaTailor(art, red);
+            var tailor = new SantaTailor(art, red);
             suit = new GameObject("Suit").transform;
             suit.SetParent(transform, false);
             tailor.Coat(suit);
             collar = tailor.Collar(suit);
+            tail = tailor.ScarfTail(suit);
             head = JointPart("Head", 10);
             eyes = tailor.Face(head, out beard);
             hat = JointPart("Cap", 24);
@@ -41,8 +43,10 @@ namespace TwoSantas.Game
             }
 
             visualRadius = santa.Capsule.radius;
+            lastCenter = santa.Center;
             blinkPhase = red ? 0f : 1.65f;
             shadow = BallPart(transform, "Shadow", Leather, Vector3.zero, Vector3.one);
+            shadow.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             santa.Punch.Swung += Swing;
             santa.Punch.Hit += Squash;
             Pose();
@@ -55,7 +59,6 @@ namespace TwoSantas.Game
                 santa.Punch.Swung -= Swing;
                 santa.Punch.Hit -= Squash;
             }
-            tailor?.Release();
         }
 
         private Transform BallPart(Transform parent, string label, Color color, Vector3 point, Vector3 size) =>
@@ -155,18 +158,26 @@ namespace TwoSantas.Game
             brace = Mathf.MoveTowards(brace, santa.BellyDown ? 1 : 0, Time.deltaTime * 5.5f);
             float belly = Mathf.SmoothStep(0, 1, brace);
             float fallen = Mathf.SmoothStep(0, 1, Mathf.Max(collapse, brace));
+            var facing = Quaternion.LookRotation(santa.Facing);
+            float upright = santa.State == SantaState.Normal ? (1 - tuck) * (1 - fallen) : 0;
+            float landing = TrackMotion(facing, upright, radius, belly);
+            float jump = air * upright;
+            float rise = Mathf.Clamp(santa.Body.linearVelocity.y / 8, -1, 1);
+            float speed = gait.magnitude * upright;
+            float breath = Mathf.Sin(Time.time * 2.85f + blinkPhase);
+            float cycle = Mathf.Sin(stride);
             float elapsed = Time.time - springTime;
             float squash = elapsed >= 0 && elapsed < .6f ? .32f * Mathf.Cos(37 * elapsed) * Mathf.Exp(-10 * elapsed) : 0;
-            float compression = Mathf.Clamp01(1 - (Time.time - hitTime) / .1f);
+            float compression = Mathf.Max(Mathf.Clamp01(1 - (Time.time - hitTime) / .1f), .33f * landing);
             float stretch = 1 - .35f * compression;
             float width = Mathf.Lerp(radius * (1 + .18f * compression), rollRadius, tuck);
             width = Mathf.Lerp(width, (radius + .16f) * (1 + .48f * squash), belly);
             float depth = belly > 0 ? Mathf.Lerp(width, santa.BellyHeight * .5f * (1 - squash), belly) : width;
             float punch = Mathf.Sin(Mathf.Clamp01((Time.time - punchTime) / .22f) * Mathf.PI);
-            float speed = santa.State == SantaState.Normal && !santa.BellyDown ? santa.FixedInput.Move.magnitude : 0;
-            stride += Time.deltaTime * 15 * speed * (1 - tuck);
-            float bob = Mathf.Sin(Time.time * 3.5f) * .014f + Mathf.Abs(Mathf.Sin(stride)) * speed * .045f;
-            var pose = spin * Quaternion.LookRotation(santa.Facing) * Quaternion.Euler(-90 * fallen, 0, 0);
+            float bob = breath * .012f + (1 - cycle * cycle) * speed * .045f;
+            var basePose = spin * facing * Quaternion.Euler(-90 * fallen, 0, 0);
+            var pose = basePose * Quaternion.Euler(4 * gait.z * upright - 5 * jump * rise + 5 * landing,
+                3 * speed * cycle, -3 * gait.x * upright - 2 * speed * cycle);
             var offset = Vector3.up * Mathf.Lerp(bob - .11f - .14f * compression,
                 depth - MassStats.Height * .5f, Mathf.Max(tuck, fallen));
 
@@ -189,33 +200,91 @@ namespace TwoSantas.Game
             neck = Vector3.Lerp(neck, new Vector3(0, .54f, .045f), belly);
             Vector3 face = offset + pose * neck;
             Place(head, face, pose);
-            float tilt = Mathf.Sin(Time.time * 5 + stride) * 8 * (1 - fallen) + punch * 19;
+            // Fabric trails the step. Positive X sweeps the scarf away from the back.
+            float sway = Mathf.Sin(stride - .65f) * speed;
+            if (tail) tail.localRotation = Quaternion.Euler(
+                upright * (1 + breath + 7 * speed + 2 * sway + 8 * punch + 12 * air), 0, 5 * sway);
+            float nod = upright * (2.7f * breath - 4 * gait.z + 5 * cycle * speed + 8 * rise * air + 12 * landing);
+            capLag = Mathf.Lerp(capLag, nod + punch * 16, 1 - Mathf.Exp(-14 * Time.deltaTime));
             hat.localScale = new Vector3(head.localScale.x, 1, 1) * (1 - tuck * .22f);
             Place(hat, face + pose * new Vector3(0, .216f - tuck * .05f, -.12f * tuck),
-                pose * Quaternion.Euler(Mathf.Lerp(tilt, -42, tuck), 0,
-                    (1 - tuck) * (Mathf.Sin(stride - .6f) * speed * 4 + 1.6f * Mathf.Sin(Time.time * 2.5f + blinkPhase))));
+                pose * Quaternion.Euler(Mathf.Lerp(capLag, -42, tuck), 0, 4 * sway + 1.6f * breath * upright));
             for (int i = 0; i < 2; i++)
             {
                 int side = 2 * i - 1;
-                float walk = Mathf.Sin(stride) * speed * side;
+                float walk = cycle * gait.z * upright * side;
+                float lift = Mathf.Max(0, Mathf.Cos(stride) * side) * speed;
                 float jab = i == 1 ? punch : 0;
                 var shoulder = new Vector3(side * width * (.97f - .53f * jab), .13f, jab * (.52f + width * .45f));
                 float fold = tuck * (1 - jab);
                 shoulder = Vector3.Lerp(shoulder, new Vector3(side * .84f, .13f, .4f) * width, fold);
-                var arm = Quaternion.Euler(-17 + walk * 21 - jab * 84, 0, side * (10 + 62 * fallen));
+                float reach = jump * (1 - jab);
+                var arm = Quaternion.Euler(-17 + walk * 26 - jab * 84 - reach * (10 + side * 13),
+                    0, side * (10 + 62 * fallen + reach * (48 - 17 * rise) + 11 * landing));
                 Place(arms[i], offset + pose * shoulder,
                     pose * Quaternion.Slerp(arm, Quaternion.Euler(-75, -side * 30, 0), fold));
-                var hip = new Vector3(side * width * .39f, -.497f, 0);
+                // The swing foot clears the sole. The supporting leg stays independent of torso bob.
+                float kick = jump * (.5f + .5f * side * rise);
+                var hip = new Vector3(side * width * .39f + cycle * gait.x * upright * side * .058f,
+                    -.497f + .098f * lift + .048f * Mathf.Abs(walk) + .076f * kick,
+                    .074f * walk + jump * (.04f + .055f * side));
                 hip = Vector3.Lerp(hip, new Vector3(side * .39f, -.64f, .21f) * width, tuck);
-                Place(boots[i], offset * Mathf.Max(tuck, fallen) + pose * hip,
-                    pose * Quaternion.Euler(Mathf.Lerp(-walk * 31, -56, tuck), 0, side * 15 * fallen));
+                Place(boots[i], offset * Mathf.Max(tuck, fallen) + basePose * hip,
+                    basePose * Quaternion.Euler(Mathf.Lerp(-walk * 17 + 21 * jump - 54 * kick, -56, tuck),
+                        side * upright * 6, side * (15 * fallen + 9 * jump)));
+            }
+        }
+
+        private float TrackMotion(Quaternion facing, float upright, float radius, float belly)
+        {
+            // Share one floor probe between the feet and the contact shadow. A capsule
+            // rests slightly higher above the centre of a ramp than a flat road.
+            var center = santa.Center;
+            bool floor = Physics.Raycast(center, Vector3.down, out var hit, 2.45f, 1, QueryTriggerInteraction.Ignore)
+                && hit.normal.y > .5f;
+            float gap = floor ? hit.distance - MassStats.Height * .5f -
+                santa.Capsule.radius * (1 / hit.normal.y - 1) : float.PositiveInfinity;
+            float contact = 1 - Mathf.SmoothStep(0, 1, Mathf.Max(0, gap) / 1.4f);
+            bool visible = floor && contact > .01f;
+            if (shadow.gameObject.activeSelf != visible) shadow.gameObject.SetActive(visible);
+            if (visible)
+            {
+                Vector3 shift = Vector3.ProjectOnPlane(transform.position - center, hit.normal);
+                shadow.SetPositionAndRotation(hit.point + shift + hit.normal * .009f,
+                    Quaternion.FromToRotation(Vector3.up, hit.normal));
+                shadow.localScale = new Vector3((radius + .14f * belly) * 1.85f, .009f,
+                    radius * 1.36f + .56f * belly) * contact;
             }
 
-            bool floor = Physics.Raycast(santa.Center, Vector3.down, out RaycastHit hit, 9, 1 << 0);
-            shadow.gameObject.SetActive(floor);
-            if (floor) shadow.position = hit.point + Vector3.up * .012f;
-            shadow.rotation = Quaternion.identity;
-            shadow.localScale = new Vector3((radius + .14f * belly) * 2.12f, .012f, radius * 1.64f + .56f * belly);
+            if ((center - lastCenter).sqrMagnitude > 4)
+            {
+                // A checkpoint warp should not play a landing or carry a step across the map.
+                gait = Vector3.zero;
+                air = fallSpeed = landingWeight = capLag = 0;
+            }
+            lastCenter = center;
+            float dt = Time.deltaTime;
+            var velocity = santa.Body.linearVelocity;
+            bool flying = gap > .085f && upright > .5f;
+            air = Mathf.MoveTowards(air, flying ? 1 : 0, dt * (flying ? 9 : 13));
+            if (flying) fallSpeed = Mathf.Max(fallSpeed, -velocity.y);
+            else
+            {
+                if (fallSpeed > 3 && upright > .5f)
+                {
+                    landingWeight = Mathf.InverseLerp(3, 11, fallSpeed);
+                    landedAt = Time.time;
+                }
+                fallSpeed = 0;
+            }
+            // Use distance travelled to pace the steps, including backward movement.
+            velocity.y = 0;
+            var travel = flying ? Vector3.zero : Quaternion.Inverse(facing) * velocity;
+            gait = Vector3.Lerp(gait, Vector3.ClampMagnitude(travel / 4.5f, 1), 1 - Mathf.Exp(-18 * dt));
+            stride += Mathf.Min(17, travel.magnitude * 2.8f) * dt * upright;
+            float age = Time.time - landedAt;
+            return upright * landingWeight * Mathf.SmoothStep(0, 1, age / .055f) *
+                Mathf.SmoothStep(1, 0, (age - .055f) / .16f);
         }
 
         private void Place(Transform part, Vector3 position, Quaternion rotation)
