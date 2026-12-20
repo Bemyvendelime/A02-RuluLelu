@@ -111,6 +111,7 @@ namespace TwoSantas.Game
         {
             public MassPool.ThrownMass mass;
             public float age, squash;
+            public bool relay;
             public MassFlight flight;
             public Transform root, ball;
         }
@@ -149,8 +150,9 @@ namespace TwoSantas.Game
             // Partners at the outside edges of paired decks can stand over four metres apart.
             if(AtWeighIn || AtBalance)aim = (actors[1-i].Center - me.Center).normalized;
             bool atScales = AtWeighIn || AtBalance || CityRoute.Distance(me.Feet, CityRoute.Crossing) < 3f;
-            var flight = MassFlight.Launch(me.Center, aim, actors[1-i].Center, atScales);
-            var parcel = new Parcel { mass = mass, flight = flight };
+            bool relay = BothRoofs;
+            var flight = relay ? RoofPass(i) : MassFlight.Launch(me.Center, aim, actors[1-i].Center, atScales);
+            var parcel = new Parcel { mass = mass, flight = flight, relay = relay };
             var art = map.Art;
             parcel.root = new GameObject("Thrown mass").transform;
             parcel.root.SetParent(map.transform, false);
@@ -196,7 +198,7 @@ namespace TwoSantas.Game
                 int sender = (int)parcel.mass.Sender;
                 int receiver = 1 - sender;
                 bool caught = flight.TryCatch(actors[receiver].Capsule);
-                if (!caught && flight.Position.y >= -7f && parcel.age < 20f) continue;
+                if (!caught && flight.Position.y >= -7f && parcel.age < (parcel.relay ? 3.2f : 20f)) continue;
 
                 parcels.RemoveAt(j);
                 Destroy(parcel.root.gameObject);
@@ -206,6 +208,7 @@ namespace TwoSantas.Game
                 {
                     CityNotice(receiver, $"받음  +{gain:0.#} kg");
                     music.PlayOneShot(ring, .8f);
+                    if(parcel.relay && BothRoofs)RelayCaught=true;
                     CityCaught(sender, receiver, gain);
                 }
                 else CityNotice(sender, $"공 회수  +{gain:0.#} kg");

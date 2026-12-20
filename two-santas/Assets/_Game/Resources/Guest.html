@@ -75,7 +75,7 @@ i svg{display:none}
  <rect x="13" y="6" width="6" height="25" rx="1" fill="#ffd253"/>
  <rect x="13" y="8" width="6" height="7" fill="#fff9e1"/>
 </symbol></svg>
-<main><form><b>2P &nbsp; / &nbsp; GREEN</b><h1>두 산타의 집 탈출</h1><p>호스트 화면의 PIN을 입력하세요</p><input required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" autofocus placeholder="000000"><button>게임 참가</button><p id="err"></p></form>
+<main><form><b>2P &nbsp; / &nbsp; GREEN</b><h1>두 산타와 열 개의 선물</h1><p>호스트 화면의 PIN을 입력하세요</p><input required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" autofocus placeholder="000000"><button>게임 참가</button><p id="err"></p></form>
 <section hidden>
 <header></header>
 <figure>
@@ -182,7 +182,7 @@ function hud(fields){
    if(lastView!==view){lastView=view;x=+yaw;y=+pitch}
    $('header').textContent=decode(title)+'　 '+time+'　 2P 연결됨'
    const goal=$('#goal')
-   goal.textContent=[decode(hint),'','두 산타 탈출 성공!','다시 도전해요',(dead+1)+'P 산타가 0 kg이 됐어요'][t]
+   goal.textContent=[decode(hint),'','선물 10개를 모두 찾았다!','다시 도전해요',(dead+1)+'P 산타가 0 kg이 됐어요'][t]
    goal.hidden=!goal.textContent.trim()
    if(+t>=2){
      const details=document.createElement('span')

@@ -83,21 +83,32 @@ namespace TwoSantas.Game
             }
             VerifyCity(won,"final shot");
             NewRun();
-            Stage=Shore;
+            VerifyCity(!won&&GiftCount==0&&cams[0].fieldOfView==66&&cams[1].fieldOfView==66,"camera on replay");
+            Stage=Descent;
             pool.Restore(80,150);
             SaveCheckpoint();
             ResetRoom();
             started=true;
-            Debug.Log($"City mats {mats[0]} {mats[1]}");
-            yield return Finale(true);
+            yield return ReturnToTown(true);
             Application.Quit();
         }
-        IEnumerator Finale(bool check)
+        IEnumerator ReturnToTown(bool check)
         {
-            yield return Pair(Finish-Across*1.35f,Finish+Across*1.35f,8.8f);
-            yield return Pair(BalancePad(0),BalancePad(1),6.8f);
+            focus=1;
+            yaw[1]=135;
+            pitch[1]=8;
+            var friend=StartCoroutine(Walk(0,BalancePad(0),16));
+            yield return Walk(1,Crest+Downhill*12,3.5f);
+            if(check)yield return Snap("roll");
+            yield return Walk(1,Wall+Downhill*4,6);
+            VerifyCity(RoadOpen&&!GiftReady,"rolling impact is not a victory");
+            Debug.Log($"City speed {lastImpact:F2} at {actors[1].Feet}");
+            if(check)yield return Snap("break");
+            yield return Walk(1,BalancePad(1),5);
+            yield return friend;
+            yield return Pair(BalancePad(0),BalancePad(1),2);
             yield return new WaitForSeconds(.45f);
-            VerifyCity(AtBalance&&!GiftReady,"unequal summit");
+            VerifyCity(AtBalance&&!GiftReady,"coupled scales reject uneven loads");
             if(check)yield return Snap("balance");
             for(int n=0;n<2;n++)
             {
@@ -107,9 +118,9 @@ namespace TwoSantas.Game
             }
             VerifyCity(GiftReady&&Kg(0)==115&&Kg(1)==115,"level beam opens lock");
             if(check)yield return Snap("level");
-            yield return Walk(1,GiftSpot(Shore),1.7f);
+            yield return Walk(1,GiftSpot(Descent),1.7f);
             yield return new WaitForSeconds(.55f);
-            VerifyCity(won&&GiftCount==10,"escape");
+            VerifyCity(won&&GiftCount==10,"all ten gifts");
             if(check)yield return Snap("together");
         }
         IEnumerator CityTour()
@@ -120,9 +131,31 @@ namespace TwoSantas.Game
                 yield return PreviewGifts();
                 yield break;
             }
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-roofCheck")>=0)
+            {
+                Stage=RelayStage;
+                pool.Restore(80,120);
+                SaveCheckpoint();
+                ResetRoom();
+                started=true;
+                for(int i=0;i<2;i++)
+                    actors[i].Teleport(new V(23.76f,.11f,i==0?21.65f:13.2f));
+                yield return new WaitForSeconds(.28f);
+                yield return Rooftops(true);
+                NewRun();
+                Stage=Descent;
+                pool.Restore(80,150);
+                SaveCheckpoint();
+                ResetRoom();
+                started=true;
+                yield return new WaitForSeconds(.43f);
+                yield return ReturnToTown(true);
+                Application.Quit();
+                yield break;
+            }
             yield return CityView("park",new V(42,28,33),new V(12,0,8));
             yield return CityView("crossing",new V(-5,7,12),Gate);
-            yield return CityView("bridge",new V(-124,19,151),Wall);
+            yield return CityView("bridge",new V(-62,19,92),Wall);
             yield return PressView("press");
             VerifyCity(Kg(0)==100&&!map.lift,"no winter props or passive startup drain");
             // Two people below 110 must never add up. Test rebound, rescue and knockout.
@@ -197,12 +230,88 @@ namespace TwoSantas.Game
             yield return other;
             Debug.Log($"City path {red} reached {actors[0].Feet} / {actors[1].Feet}");
         }
+        IEnumerator Rooftops(bool check)
+        {
+            focus=0;
+            yaw[0]=0;
+            yield return Pair(new V(23.55f,0,24.6f),new V(23.67f,0,24.52f),3.2f);
+            yield return Look(87,4,.26f);
+            yield return Pair(new V(31.84f,0,24.6f),new V(32.2f,0,24.68f),2.5f);
+            yield return Look(0,1,.38f);
+            yield return Pair(new V(31.84f,0,47.2f),new V(32.43f,0,47.1f),6.2f);
+            yield return Pair(HoistBase+new V(-.76f,0,-3.64f),HoistBase+new V(.76f,0,-3.64f),3.7f);
+            if(check)yield return Snap("hoist");
+            yield return Pair(HoistBase-V.right*.76f,HoistBase+V.right*.76f,1.5f);
+            yield return new WaitForSeconds(4.96f);
+            Debug.Log($"City lift {actors[0].Feet} / {actors[1].Feet}");
+            VerifyCity(actors[0].Feet.y>25&&actors[1].Feet.y>25,"two lift riders");
+            if(check)yield return Snap("loft");
+            yield return Pair(HighPad,HighPad+V.right*.6f,4);
+            yield return Look(90,26,.54f);
+            focus=1;
+            yaw[1]=90;
+            pitch[1]=27;
+            if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-roofCheck")>=0)
+            {
+                ResetRoom();
+                yield return new WaitForSeconds(.32f);
+                VerifyCity(actors[0].Feet.y>25.9f&&actors[1].Feet.y>25.9f&&!RelayCaught,"retry at the roof");
+                yield return Pair(HighPad,HighPad+V.right*.6f,1.75f);
+                yield return new WaitForSeconds(.3f);
+                yaw[1]=90;
+                pitch[1]=27;
+            }
+            yield return Walk(1,LowPad,2.14f,true);
+            yield return new WaitForSeconds(.48f);
+            yield return Walk(1,LowPad,1.18f);
+            yield return new WaitForSeconds(.28f);
+            Debug.Log($"City roofs {actors[0].Feet} / {actors[1].Feet}");
+            VerifyCity(BothRoofs&&!GiftReady,"mere occupancy cannot unlock relay");
+            if(check)yield return CityView("relay",new V(38.5f,25.46f,58.22f),new V(38.5f,22.95f,73.35f));
+            for(int n=1;n>=0;n--)
+            {
+                focus=n;
+                yield return Look(n==1?-90:90,n==1?-49:34,.55f);
+                // The optional film shows a side view of each arc. Normal
+                // play and the control test keep the individual shoulder views.
+                if(!check)
+                {
+                    framingCity=true;
+                    var eye=new V(38.5f,25.46f,57.31f);
+                    cams[0].transform.SetPositionAndRotation(eye,Quaternion.LookRotation(new V(38.5f,22.95f,73.35f)-eye));
+                    Debug.Log($"City film pass {n} frame {Time.frameCount}");
+                }
+                demo[n].Share=true;
+                yield return null;
+                demo[n]=default;
+                yield return new WaitForSeconds(.92f);
+                if(check)yield return CityView("pass"+n,new V(38.5f,25.46f,58.22f),new V(38.5f,22.95f,73.35f));
+                yield return new WaitForSeconds(1.22f);
+                framingCity=false;
+                Debug.Log($"City parcel {RelayCaught} {Kg(0)}/{Kg(1)} {actors[0].Feet} / {actors[1].Feet}");
+                VerifyCity(RelayCaught&&GiftReady==(n==0)&&!ThrowPending,"roof handoff "+n);
+            }
+            focus=1;
+            yield return Look(90,8,.48f);
+            yield return Walk(1,GiftSpot(RelayStage),1.7f);
+            yield return new WaitForSeconds(.31f);
+            VerifyCity(Stage==PhoneStage,"relay gift");
+            focus=0;
+            yield return Look(183,24,.7f);
+            yield return Pair(new V(29.09f,0,68.25f),new V(41.72f,0,69.9f),2.7f);
+            yield return Pair(new V(28.88f,0,55.15f),new V(41.75f,0,54.83f),4.8f);
+            yield return Look(-90,3,.53f);
+            yield return Pair(new V(5.1f,0,55.1f),new V(5.2f,0,55.25f),9.7f);
+            yield return Look(0,0,.4f);
+            yield return Pair(new V(5.05f,0,58.3f),new V(5.2f,0,58.55f),2.5f);
+        }
         IEnumerator EscapeRun(bool check)
         {
             if(!check)
             {
                 ExportClip(springSound);
                 ExportClip(boltSound);
+                ExportClip(ring);
             }
             // Continuous controller inputs from the starting scales to the far shore.
             yield return new WaitForSeconds(.75f);
@@ -214,6 +323,7 @@ namespace TwoSantas.Game
             yield return Walk(1,GiftSpot(0),1.65f);
             yield return new WaitForSeconds(.24f);
             VerifyCity(GiftCount==1&&!Cutscene,"first gift");
+            if(tour)Debug.Log($"City camera restored {cams[0].fieldOfView} {cams[1].fieldOfView}");
             yield return Look(93,7,.32f);
             yield return Walk(1,Switch,3.1f);
             yield return new WaitForSeconds(.52f);
@@ -259,21 +369,10 @@ namespace TwoSantas.Game
             if(check)yield return CityView("seats",new V(20.56f,5.6f,16.2f),new V(26,1.5f,17));
             yield return Walk(0,GiftSpot(BenchStage),1.36f);
             yield return new WaitForSeconds(.33f);
-            VerifyCity(Stage==PhoneStage,"bench gift");
+            VerifyCity(Stage==RelayStage,"bench gift");
             yield return Walk(1,new V(23.76f,0,13.2f),1.24f);
-            yield return Look(-98,4,.55f);
-            yield return Pair(new V(23.3f,0,19.35f),new V(23.45f,0,20.5f),1.35f);
-            yield return Look(-80,6,.35f);
-            yield return Pair(WestExit+V.right*1.9f,WestExit+new V(1.9f,0,.73f),3.35f);
-            yield return Pair(new V(6.2f,0,21.53f),new V(7.2f,0,22.2f),1.65f);
-            yield return Look(0,0,.51f);
-            // Use both sides of the lamp post at the next crossing.
-            yield return Look(-47,0,.45f);
-            yield return Pair(Cookies[3],new V(8.78f,0,43.9f),6);
-            VerifyCity(CookieCount==4,"bus stop cookie");
-            yield return Look(27,0,.4f);
-            yield return Pair(new V(5.93f,0,51.9f),new V(9.1f,0,51.9f),5.8f);
-            yield return Pair(new V(5.05f,0,58.3f),new V(5.2f,0,58.55f),2.5f);
+            yield return Rooftops(check);
+            VerifyCity(CookieCount==5,"north gate and phone cookies");
             yield return Pair(new V(4.26f,0,63.95f),new V(4.22f,0,64.04f),3.65f);
             yaw[1]=90;
             yield return Look(90,-14,.54f);
@@ -286,7 +385,10 @@ namespace TwoSantas.Game
             yield return new WaitForSeconds(.18f);
             VerifyCity(bouncedUntil[0]>Time.time,"belly jump");
             yield return Walk(0,Phone,.83f);
-            yield return new WaitForSeconds(.54f);
+            // Horizontal arrival may precede a stable roof contact by a physics tick.
+            float landingDeadline=Time.time+1.15f;
+            while(Stage==PhoneStage&&Time.time<landingDeadline)yield return null;
+            yield return new WaitForSeconds(.24f);
             VerifyCity(Stage==Inspection&&CookieCount==5,"payphone roof");
             if(check)yield return Snap("phone");
             yield return Look(-72,1,.62f);
@@ -316,15 +418,7 @@ namespace TwoSantas.Game
             yield return new WaitForSeconds(.19f);
             VerifyCity(Stage==Descent&&Kg(0)==80&&Kg(1)==150,"summit recovery");
             if(check)yield return Snap("crest");
-            int side=1;
-            focus=side;yaw[side]=-45;pitch[side]=6;
-            yield return Walk(side,Crest+Forward*7,2.7f);
-            if(check)yield return Snap("roll");
-            yield return Walk(side,Finish,6);
-            VerifyCity(Stage==Shore,"rolling impact");
-            Debug.Log($"City speed {lastImpact:F2} at {actors[side].Feet}");
-            if(check)yield return Snap("break");
-            yield return Finale(check);
+            yield return ReturnToTown(check);
             Debug.Log($"City full run {won} {Kg(0):F1}/{Kg(1):F1}");
             Application.Quit();
         }

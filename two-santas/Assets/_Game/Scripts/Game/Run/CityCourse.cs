@@ -9,7 +9,7 @@ namespace TwoSantas.Game
     {
         static readonly string[] Districts={
             "마주 선 저울","잠든 철판","바늘구멍","분수의 물결","한 쌍의 벤치",
-            "전화 부스 위로","해안 검문소","폭염 속 대교","내리막의 끝","수평선"
+            "두 지붕 사이","전화 부스 위로","해안 검문소","폭염 속 대교","돌아온 저울"
         };
         int CityStageCount=>Districts.Length;
         string CityTitle=>Districts[Stage];
@@ -48,11 +48,15 @@ namespace TwoSantas.Game
                 noteEnd[i]=bouncedUntil[i]=0;
                 entering[i]=onBridge[i]=false;
             }
+            RoadOpen=RelayCaught=false;
+            if(Stage!=RelayStage)roofCheckpoint=false;
+            ResetHoists();
             ResetGifts();
             ResetPress();
             ResetWeighIn();
             SetFixtures(true);
         }
+        bool RoadOpen {get;set;}
         bool ParkLatched=>Stage>1||Stage==1&&GiftReady;
         bool GatePassed=>Stage>GateStage||Stage==GateStage&&GiftReady;
         void ParkPressed()=>SolveGift();
@@ -95,12 +99,14 @@ namespace TwoSantas.Game
                 int owner=OnPlate(i,scale,.98f)?i:OnPlate(1-i,scale,.98f)?1-i:-1;
                 meters[i].Set(owner<0?0:Kg(owner),false,false);
             }
+            StepHoists();
             StepPress();
             WeighTeam();
             SetFixtures(false);
             if(!started||!Playing)return;
             if(Stage==BenchStage&&!GiftReady)CheckBenches();
-            if(Stage==Shore&&!GiftReady)CheckBalance();
+            if(Stage==RelayStage&&!GiftReady)CheckRelay();
+            if(RoadOpen&&!GiftReady)CheckBalance();
             for(int i=0;i<2&&!GiftReady;i++)
             {
                 V p=actors[i].Feet;
@@ -162,18 +168,18 @@ namespace TwoSantas.Game
         // Called on an actual contact with one of the original roadworks signs.
         void HitBarrier(int who,Collision hit)
         {
-            if(!Playing||GiftReady||Stage!=Descent||hit.contactCount==0||
+            if(!Playing||RoadOpen||Stage!=Descent||hit.contactCount==0||
                 (hit.collider!=blockers[0]&&hit.collider!=blockers[1]))return;
             var contact=hit.GetContact(0);
-            if(V.Dot(-contact.normal,Forward)<.85f)return;
-            float speed=V.Dot(actors[who].RollVelocity,Forward);
+            if(V.Dot(-contact.normal,Downhill)<.85f)return;
+            float speed=V.Dot(actors[who].RollVelocity,Downhill);
             lastImpact=speed;
             if(Kg(who)>130&&speed>=Impact)
             {
                 shake=.46f;
                 foreach(var barrier in blockers)barrier.enabled=false;
                 music.PlayOneShot(thump);
-                SolveGift();
+                RoadOpen=true;
             }
             else
             {
@@ -186,7 +192,7 @@ namespace TwoSantas.Game
         bool NeedExit(int i)
         {
             var p=actors[i].Feet;
-            return p.x>10.5f&&p.z<45;
+            return p.x>10.5f&&p.z<45&&p.y<6;
         }
         int NextCookie(int i)
         {
@@ -201,7 +207,7 @@ namespace TwoSantas.Game
             }
             return target;
         }
-        bool ToExit(int i)=>Stage==PhoneStage&&NeedExit(i);
+        bool ToExit(int i)=>Stage==RelayStage&&NeedExit(i);
         float CityBearing(int viewer)
         {
             V d=CityTarget(viewer)-actors[viewer].Feet;
@@ -209,27 +215,29 @@ namespace TwoSantas.Game
         }
         V CityTarget(int i)
         {
-            if(ToExit(i))return WestExit+V.up*1.8f;
+            if(ToExit(i))return NorthExit+V.up*1.8f;
+            if(Stage==RelayStage&&!GiftReady)return RoofTarget(i)+V.up*1.62f;
             int cookie=NextCookie(i);
             if(cookie>=0)return map.FoodAt(cookie)+V.up*1.52f;
             if(!GiftReady)
             {
                 if(Stage==GateStage&&actors[i].Feet.x<Gate.x)return Gate+V.up*2.9f;
                 if(Stage==Inspection)return WeighIn+V.up*2.6f;
-                if(Stage==Descent)return Wall+V.up*3.2f;
+                if(Stage==Descent)return RoadOpen?WeighIn+V.up*1.8f:Wall+V.up*3.2f;
                 if(Stage==BenchStage)return (BenchLeft+BenchRight)*.5f+V.up*1.35f;
             }
             return GiftSpot(Stage)+V.up*1.84f;
         }
         string CityLabel(int i)
         {
-            if(ToExit(i))return "공원 옆문";
+            if(ToExit(i))return "공원 북문";
+            if(Stage==RelayStage&&!GiftReady)return RoofLabel(i);
             int cookie=NextCookie(i);
             if(cookie>=0)return CookieNames[cookie]+" 쿠키";
             if(!GiftReady)
             {
                 if(Stage==GateStage&&actors[i].Feet.x<Gate.x)return "공원 철문";
-                if(Stage==Descent)return "바리케이드";
+                if(Stage==Descent)return RoadOpen?"검문소":"바리케이드";
                 if(Stage==BenchStage)return "분수 광장";
                 if(Stage==Inspection)return "검문소";
                 if(Stage==HotBridge)return "그늘막";
@@ -246,11 +254,12 @@ namespace TwoSantas.Game
                 GateStage=>"문이 조금 열린 채 멈췄다",
                 FountainStage=>"물가에 낯선 눈금이 있다",
                 BenchStage=>BenchLit(0)||BenchLit(1)?"한쪽에만 불이 들어왔다":"낯익은 문양이 두 곳에 있다",
+                RelayStage=>RoofHint(i),
                 PhoneStage=>"바닥에 누군가의 흔적이 남아 있다",
                 Inspection=>CookieCount<CookieTotal?"둥근 홈 몇 개가 비어 있다":"두 바늘의 목적지가 다르다",
                 HotBridge=>InShade(i)?"여기는 시원하다":"아스팔트가 달아오른다",
-                Descent=>"표식 사이가 점점 멀어진다",
-                _=>"처음 만난 두 저울이 떠오른다"
+                Descent=>RoadOpen?"아까는 따로 움직이던 저울이 이어졌다":"올라온 길에 새 표식이 생겼다",
+                _=>""
             };
         }
 

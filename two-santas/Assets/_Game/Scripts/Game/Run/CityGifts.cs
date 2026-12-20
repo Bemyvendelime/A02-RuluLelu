@@ -127,7 +127,7 @@ namespace TwoSantas.Game
             float open=pickup?1:GiftReady?Mathf.SmoothStep(0,1,(Time.time-released)*3.5f):0;
             float rattle=Mathf.Clamp01(1-(Time.time-knock)*2.3f)*Mathf.Sin((Time.time-knock)*55);
             int location=pickup?GiftCount-1:Stage;
-            float angle=location<=FountainStage||location==PhoneStage?90:location==BenchStage?145:-45;
+            float angle=location<=FountainStage||location==PhoneStage?90:location==BenchStage||location==Descent?135:location==RelayStage?90:-45;
             float bob=Mathf.Sin(Time.unscaledTime*3);
             present.position=GiftSpot(location)+V.up*(.14f+open*.14f+.044f*bob+p*.88f);
             present.rotation=Quaternion.Euler(0,angle+8*bob+7*rattle+p*128,4*rattle);
@@ -185,6 +185,7 @@ namespace TwoSantas.Game
             {
                 cams[i].fieldOfView=66;
                 if(Stage==HotBridge){yaw[i]=-45;pitch[i]=-6;}
+                if(Stage==Descent&&!finalShot){yaw[i]=135;pitch[i]=8;}
             }
             SyncCityGuestView();
             if(finalShot)
@@ -219,8 +220,8 @@ namespace TwoSantas.Game
             float lens=50;
             if(finalShot)
             {
-                look=Summit+V.up*1.17f;
-                eye=look+Forward*(4.5f+t*2.8f)+V.up*(1.1f+t*1.8f)+Across*(2.6f-3*t);
+                look=WeighIn+V.up*1.17f;
+                eye=look+Downhill*(4.5f+t*2.8f)+V.up*(1.1f+t*1.8f)+Across*(2.6f-3*t);
             }
             else switch(Stage)
             {
@@ -241,6 +242,11 @@ namespace TwoSantas.Game
                     lens=63;
                     look=new V(25.9f,1.31f,17.1f);
                     break;
+                case RelayStage:
+                    eye=new V(38+5.1f*t,31.8f-2.85f*t,51.6f+4.6f*t);
+                    look=V.Lerp(new V(34.2f,22,66.5f),new V(39.5f,22.9f,73.35f),t);
+                    lens=58;
+                    break;
                 case PhoneStage:
                     eye=new V(-2.18f+.65f*t,4.22f-.6f*t,64.65f-.68f*t);
                     look=new V(5.09f,2.23f+.32f*t,64.04f);
@@ -254,13 +260,10 @@ namespace TwoSantas.Game
                     eye=goal-Forward*(18-5*t)+Across*(4-3*t)+V.up*(3.9f-1.7f*t);
                     look=goal+V.up*3.25f;
                     break;
-                case Descent:
-                    eye=Wall-Forward*(13.4f-6*t)+Across*(1.85f-1.56f*t)+V.up*(7.75f-4*t);
-                    look=Wall+V.up*1.04f;
-                    break;
                 default:
-                    eye=Summit-Forward*(6.72f-1.2f*t)+Across*(2.63f-3*t)+V.up*(3.3f-1.1f*t);
-                    look=Summit+V.up*1.24f;
+                    eye=Wall-Downhill*(17-5*t)+Across*(4.85f-2.6f*t)+V.up*(9.05f-2.95f*t);
+                    look=V.Lerp(Wall+V.up*.45f,WeighIn+V.up*1.4f,t);
+                    lens=48-16*t;
                     break;
             }
             foreach(var camera in cams)

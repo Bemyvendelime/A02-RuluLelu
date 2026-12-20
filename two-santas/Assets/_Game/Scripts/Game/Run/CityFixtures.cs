@@ -127,8 +127,8 @@ namespace TwoSantas.Game
                 var block=obj.transform;
                 var renderer=obj.GetComponent<MeshRenderer>();
                 var frame=Fixture("Road closure",CityRoute.Wall+Across*(sign*1.68f));
-                frame.rotation=Quaternion.LookRotation(Forward,V.up)*Quaternion.Euler(15,0,0);
-                block.rotation=Quaternion.LookRotation(Forward,V.up);
+                frame.rotation=Quaternion.LookRotation(Downhill,V.up)*Quaternion.Euler(15,0,0);
+                block.rotation=Quaternion.LookRotation(Downhill,V.up);
                 block.position+=frame.position+V.up*1.22f-renderer.bounds.center;
                 block.SetParent(frame,true);
                 block.localRotation=Quaternion.identity;
@@ -144,7 +144,9 @@ namespace TwoSantas.Game
             float gap=GatePassed?3.86f:ParkLatched?Gap:0;
             UpdateCargoDials(snap);
             opening=snap?gap:Mathf.MoveTowards(opening,gap,Time.fixedDeltaTime*4.6f);
-            bool cleared=Stage>=Shore||(Stage==Descent&&GiftReady);
+            bool cleared=RoadOpen;
+            bool returning=Stage==Descent;
+            ShowBalance(returning);
             float target=cleared?1:0;
             scatter=snap?target:Mathf.MoveTowards(scatter,target,Time.fixedDeltaTime*2.4f);
             for(int i=0;i<2;i++)
@@ -152,15 +154,17 @@ namespace TwoSantas.Game
                 int sign=i*2-1;
                 leaves[i].position=Gate+V.forward*(sign*(.96f+opening*.5f));
                 leaves[i].gameObject.SetActive(opening<3.85f);
-                blockers[i].enabled=!cleared;
+                weighScales[i].deck.gameObject.SetActive(!returning);
+                barricades[i].gameObject.SetActive(returning);
+                blockers[i].enabled=returning&&!cleared;
                 var part=barricades[i];
-                part.position=CityRoute.Wall+Across*(sign*(1.68f+scatter*2.85f))+Forward*scatter*1.8f+
+                part.position=CityRoute.Wall+Across*(sign*(1.68f+scatter*2.85f))+Downhill*scatter*1.8f+
                     V.up*(Mathf.Sin(scatter*Mathf.PI)*1.25f-scatter*.4f);
-                part.rotation=Quaternion.LookRotation(Forward,V.up)*Quaternion.Euler(15+scatter*74,sign*scatter*23,0);
+                part.rotation=Quaternion.LookRotation(Downhill,V.up)*Quaternion.Euler(15+scatter*74,sign*scatter*23,0);
             }
             if(bridgeArm)bridgeArm.SetActive(!CargoLoaded);
             fountainLamp.gameObject.SetActive(Stage<=3);
-            phoneLamp.gameObject.SetActive(Stage<=5);
+            phoneLamp.gameObject.SetActive(Stage<=PhoneStage);
         }
     }
 }

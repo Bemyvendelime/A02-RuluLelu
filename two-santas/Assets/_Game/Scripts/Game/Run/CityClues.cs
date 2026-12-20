@@ -299,16 +299,16 @@ namespace TwoSantas.Game
             roadPaint=Fixture("Downhill paint",V.zero);
             for(int i=0;i<stripes.Length;i++)
             {
-                V at=Wall-Forward*StripeDistance(i);
+                V at=Wall-Downhill*StripeDistance(i);
                 // Sample each strip once, including the transition off the flat deck.
                 at.y=Crest.y+1;
                 if(!Physics.Raycast(at,V.down,out var hit,10,1,QueryTriggerInteraction.Ignore))continue;
                 var arrow=stripes[i]=Arrow(roadPaint,hit.point+hit.normal*.028f,2.96f,.994f);
-                arrow.transform.rotation=Quaternion.LookRotation(V.ProjectOnPlane(Forward,hit.normal),hit.normal);
+                arrow.transform.rotation=Quaternion.LookRotation(V.ProjectOnPlane(Downhill,hit.normal),hit.normal);
             }
             for(int i=0;i<2;i++)signs[i]=barricades[i].GetChild(0);
             impactBurst=ClueRoot(roadPaint,"Impact sparks",Wall);
-            impactBurst.rotation=Quaternion.LookRotation(Forward);
+            impactBurst.rotation=Quaternion.LookRotation(Downhill);
             for(int i=0;i<sparks.Length;i++)
             {
                 var spark=sparks[i]=Bar(impactBurst,Brass,V.zero,V.one);
@@ -322,8 +322,8 @@ namespace TwoSantas.Game
             bool knocked=age>=0&&age<.52f;
             int roller=actors[0].RollSpeed>=actors[1].RollSpeed?0:1;
             var santa=actors[roller];
-            float speed=santa.IsRolling?V.Dot(santa.Body.linearVelocity,Forward):0;
-            float run=V.Dot(Wall-santa.Feet,Forward);
+            float speed=santa.IsRolling?V.Dot(santa.Body.linearVelocity,Downhill):0;
+            float run=V.Dot(Wall-santa.Feet,Downhill);
             int preview=Cutscene?(int)(ShotTime*7)%(stripes.Length+2):-1;
             for(int i=0;i<stripes.Length;i++)
             {
@@ -343,7 +343,7 @@ namespace TwoSantas.Game
             {
                 missStamp=LastMissTime;
                 V p=Distance(actors[0].Feet,Wall)<Distance(actors[1].Feet,Wall)?actors[0].Feet:actors[1].Feet;
-                impactBurst.position=Wall+Across*Mathf.Clamp(V.Dot(p-Wall,Across),-3,3)+V.up*1.12f-Forward*.58f;
+                impactBurst.position=Wall+Across*Mathf.Clamp(V.Dot(p-Wall,Across),-3,3)+V.up*1.12f-Downhill*.58f;
             }
             if(impactBurst.gameObject.activeSelf!=knocked)impactBurst.gameObject.SetActive(knocked);
             float kick=knocked?Mathf.Sin(age*40)*6*(1-age/.52f):0;

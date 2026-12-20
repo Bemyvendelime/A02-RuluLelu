@@ -224,7 +224,7 @@ namespace TwoSantas.Game
 
             if(won||starved>=0)
             {
-                string result=won?"두 산타 탈출 성공!":$"{starved+1}P 산타가 0 kg이 됐어요";
+                string result=won?"선물 10개를 모두 찾았다!":$"{starved+1}P 산타가 0 kg이 됐어요";
                 string record=won?$"두 산타의 기록   {CityElapsed:0.0}초":"두 산타가 함께 다시 도전해요";
                 Paint(new Rect(cx-228,cy-94,456,188),Ink);
                 Type(new Rect(cx-226,cy-80,452,58),result,32,Honey);

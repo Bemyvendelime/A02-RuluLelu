@@ -6,50 +6,97 @@ namespace TwoSantas.Game
 {
     public sealed partial class SnowRun
     {
-        // The matching mats are flush with the two facets of the far hillside.
-        // At the start two needles move apart. Here one beam must settle level.
-        Transform beam,balanceStand;
-        readonly Transform[] footprints=new Transform[2];
+        // Return to the same two weigh pads, facing the city this time.
+        Transform balanceStation,beam,balanceStand;
+        readonly Transform[] footprints=new Transform[2],idlePrints=new Transform[2],panLights=new Transform[2];
         readonly V[] mats=new V[2];
         readonly int[] balanceRider={-1,-1};
         float settleTime,beamTilt;
-        bool AtBalance=>Stage==Shore&&!GiftReady&&balanceRider[0]>=0&&balanceRider[1]>=0;
+        bool AtBalance=>RoadOpen&&!GiftReady&&balanceRider[0]>=0&&balanceRider[1]>=0;
+        static readonly Color BalanceGlow=new Color32(65,244,174,255);
+
         void BuildBalance()
         {
-            var support=balanceStand=Fixture("Horizon",Summit+Forward*2.25f);
-            support.rotation=Quaternion.LookRotation(Forward);
-            Bar(support,Iron,V.up*1.33f,new V(.18f,2.96f,.2f));
-            Bar(support,Brass,V.up*2.52f,new V(.48f,.48f,.42f)).Rotate(0,0,45);
-            Bar(support,Enamel,V.up*3.27f,new V(1.14f,.66f,.12f));
-            Bar(support,Wrap,new V(0,3.29f,-.08f),new V(.072f,.58f,.05f));
+            balanceStation=Fixture("Return weighbridge",WeighIn);
+            balanceStation.rotation=Quaternion.LookRotation(Downhill);
+            var support=balanceStand=Fixture("Horizon",WeighIn+Downhill*3.38f);
+            support.SetParent(balanceStation,true);
+            support.localRotation=Quaternion.identity;
+            Bar(support,Iron,V.up*1.18f,new V(.18f,2.36f,.2f));
+            Bar(support,Iron,V.up*.10f,new V(.56f,.20f,.52f));
+            Bar(support,Brass,V.up*.25f,new V(.24f,.10f,.26f));
+
+            // The index sits above the needle tip, so both marks remain visible at equilibrium.
+            V pivot=V.up*2.36f;
+            Disk(support,Iron,pivot+V.back*.12f,1.62f,.24f);
+            Disk(support,Brass,pivot+V.back*.14f,1.56f,.03f);
+            Backlight(Disk(support,new Color32(255,252,227,255),pivot+V.back*.158f,1.45f,.023f),.46f);
+            for(int n=-4;n<=4;n++)
+            {
+                var turn=Quaternion.AngleAxis(n*6,V.forward);
+                var pos=pivot+turn*V.up*.65f+V.back*.18f;
+                var tick=Bar(support,Iron,pos,new V(n==0?.06f:.029f,n%2==0?.113f:.076f,.022f));
+                tick.localRotation=turn;
+            }
+            Backlight(Bar(support,BalanceGlow,pivot+new V(0,.758f,-.18f),new V(.124f,.084f,.05f)),.55f);
+
             beam=Fixture("Balance",V.zero);
             beam.SetParent(support,false);
-            beam.localPosition=new V(0,2.50f,-.26f);
-            Bar(beam,Iron,V.zero,new V(4.1f,.18f,.21f));
-            Bar(beam,Brass,new V(0,.084f,0),new V(4.17f,.05f,.26f));
-            Bar(beam,Iron,V.up*.45f,new V(.08f,.98f,.12f));
-            Bar(beam,Enamel,new V(0,0,-.16f),new V(.29f,.29f,.14f)).Rotate(0,0,45);
+            beam.localPosition=pivot+V.back*.25f;
+            Bar(beam,Iron,V.zero,new V(3.98f,.17f,.11f));
+            Bar(beam,Brass,new V(0,.084f,0),new V(4.04f,.048f,.13f));
+            Bar(beam,Iron,new V(0,.306f,.022f),new V(.115f,.548f,.035f));
+            Backlight(Bar(beam,new Color32(235,38,55,255),new V(0,.32f,-.008f),new V(.073f,.519f,.03f)),.58f);
+            Disk(beam,Iron,V.back*.078f,.332f,.05f);
+            Disk(beam,Brass,V.back*.101f,.255f,.03f);
+            Disk(beam,Enamel,V.back*.12f,.113f,.024f);
             for(int lane=0;lane<2;lane++)
             {
-                float x=lane==0?-1.62f:1.62f;
-                Bar(beam,Brass,new V(x,-.13f,0),new V(.8f,.14f,.34f));
-                Bar(beam,Enamel,new V(x,0,-.13f),new V(.57f,.11f,.08f));
-                var plate=Fixture("Summit tread",BalancePad(lane));
-                V normal=V.up;
-                if(Physics.Raycast(plate.position+V.up*1.8f,V.down,out var ground,4,1,QueryTriggerInteraction.Ignore))
+                // Use the exact inspection coordinates. Raycasts here would pick up the
+                // raised cargo decks that are still active while the scene is being built.
+                mats[lane]=BalancePad(lane);
+                float x=balanceStation.InverseTransformPoint(mats[lane]).x;
+                Bar(beam,Brass,new V(x,-.13f,0),new V(.82f,.14f,.28f));
+                Bar(beam,Enamel,new V(x,0,-.066f),new V(.58f,.08f,.025f));
+                panLights[lane]=Bar(beam,BalanceGlow,new V(x,0,-.085f),new V(.58f,.08f,.018f));
+
+                var plate=Fixture("Balance tread",mats[lane]);
+                plate.SetParent(balanceStation,true);
+                plate.localRotation=Quaternion.identity;
+                Bar(plate,Iron,V.up*.008f,new V(1.94f,.024f,1.94f));
+                Bar(plate,Brass,V.up*.02f,new V(1.85f,.014f,1.85f));
+                Bar(plate,Iron,V.up*.028f,new V(1.74f,.012f,1.74f));
+
+                // Keep the prints on the outer, approach-side corners, clear of the boots.
+                // Swap the actual paint rather than putting a solid light across the tread.
+                Transform Prints(Color ink)
                 {
-                    normal=ground.normal;
-                    plate.position=ground.point;
+                    var marks=Fixture("Boot inlay",V.zero);
+                    marks.SetParent(plate,false);
+                    marks.localPosition=new V(Mathf.Sign(x)*.53f,.032f,-.56f);
+                    marks.localScale=new V(.78f,1,.78f);
+                    BootPrints(marks,ink,true);
+                    return marks;
                 }
-                mats[lane]=plate.position;
-                plate.rotation=Quaternion.LookRotation(V.ProjectOnPlane(Forward,normal),normal);
-                Bar(plate,Iron,V.zero,new V(1.9f,.13f,1.9f));
-                Bar(plate,Brass,V.up*.065f,new V(1.79f,.03f,1.79f));
-                Bar(plate,Iron,V.up*.081f,new V(1.68f,.026f,1.68f));
-                BootPrints(Bar(plate,Iron,V.up*.094f,new V(1.55f,.021f,1.55f)),Enamel,false);
-                footprints[lane]=Bar(plate,Jade,V.up*.118f,new V(1.65f,.038f,.24f));
+                idlePrints[lane]=Prints(Enamel);
+                footprints[lane]=Prints(BalanceGlow);
+                LightTread(lane,false);
             }
+            ShowBalance(false);
         }
+
+        void ShowBalance(bool active)
+        {
+            if(balanceStation.gameObject.activeSelf!=active)balanceStation.gameObject.SetActive(active);
+        }
+
+        void LightTread(int lane,bool occupied)
+        {
+            idlePrints[lane].gameObject.SetActive(!occupied);
+            footprints[lane].gameObject.SetActive(occupied);
+            panLights[lane].gameObject.SetActive(occupied);
+        }
+
         void ResetBalance()
         {
             beamTilt=settleTime=0;
@@ -57,19 +104,23 @@ namespace TwoSantas.Game
             beam.localRotation=Quaternion.identity;
             for(int lane=0;lane<2;lane++)
             {
-                footprints[lane].gameObject.SetActive(false);
+                LightTread(lane,false);
                 balanceRider[lane]=-1;
             }
         }
+
         void CheckBalance()
         {
             float delta=0;
             for(int lane=0;lane<2;lane++)
             {
-                int rider=RiderAt(mats[lane],1.03f,.44f);
-                if(balanceRider[lane]!=rider)music.PlayOneShot(thump,.55f);
-                balanceRider[lane]=rider;
-                footprints[lane].gameObject.SetActive(rider>=0);
+                int rider=RiderAt(mats[lane],1.03f,.15f);
+                if(balanceRider[lane]!=rider)
+                {
+                    music.PlayOneShot(thump,.55f);
+                    balanceRider[lane]=rider;
+                    LightTread(lane,rider>=0);
+                }
                 if(rider>=0)delta+=Kg(rider)*(lane==0?1:-1);
             }
             float angle=Mathf.Clamp(delta*.34f,-23,23);

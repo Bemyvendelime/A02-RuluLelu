@@ -97,15 +97,17 @@ namespace TwoSantas.Game
             if(survival||Array.IndexOf(args,"-santaCapture")>=0)
             {
                 tour=true;
+                Application.targetFrameRate=-1;
                 ScreenshotFolder=Path.Combine(Application.temporaryCachePath,survival?"SnowWeight":"SnowMotion");
                 Directory.CreateDirectory(ScreenshotFolder);
                 Time.captureFramerate=30;
-                StartCoroutine(Capture(IslandCity?(survival?5200:720):(survival?1500:660)));
+                StartCoroutine(Capture(IslandCity?(survival?6200:720):(survival?1500:660)));
                 StartCoroutine(survival?DemoSurvival():DemoWalk());
             }
             if(Array.IndexOf(args,"-santaTour")>=0)
             {
                 tour=true;
+                Application.targetFrameRate=-1;
                 ScreenshotFolder=Path.Combine(Application.temporaryCachePath,"TwoSantasTour");
                 Directory.CreateDirectory(ScreenshotFolder);
                 Debug.Log("Tour path "+ScreenshotFolder);
@@ -184,9 +186,17 @@ namespace TwoSantas.Game
             {
                 BuildGifts();
                 BuildClues();
+                BuildRelayArt();
+                MakeHoist(CityRoute.HoistBase,V.forward,CityRoute.HighPad.y);
             }
         }
-        V SpawnAt(int i)=>IslandCity?CityRoute.Spawn(Stage,i):map.start+new V(i==0?-.58f:.58f,0,i==0?0:1.55f);
+        V SpawnAt(int i)
+        {
+            if(!IslandCity)return map.start+new V(i==0?-.58f:.58f,0,i==0?0:1.55f);
+            if(Stage==CityRoute.RelayStage&&roofCheckpoint)
+                return new V(i==0?32.5f:33.95f,CityRoute.HighPad.y+.08f,68.45f);
+            return CityRoute.Spawn(Stage,i);
+        }
         bool Riding(Santa a,float h)
         {
             var pos=a.Feet;
@@ -464,6 +474,7 @@ namespace TwoSantas.Game
             if(IslandCity)
             {
                 StepClues();
+                StepRelayArt();
                 AnimateGift();
             }
             if(Cutscene||IslandCity&&won)FilmGift();
