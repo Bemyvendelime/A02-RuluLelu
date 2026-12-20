@@ -157,10 +157,8 @@ namespace TwoSantas.Game
             parcel.root = new GameObject("Thrown mass").transform;
             parcel.root.SetParent(map.transform, false);
             parcel.root.position = flight.Position;
-            parcel.ball = art.Part(parcel.root, "Bauble", art.Ball, i == 0 ? Palette.Red : Palette.Green,
-                V.zero, V.one * (2 * MassFlight.Radius));
-            art.Part(parcel.ball, "Ribbon", art.Ball, Palette.Gold, V.zero, new V(1.045f, .31f, 1.045f));
-            art.Part(parcel.ball, "Trim", art.Ball, Palette.Snow, V.zero, new V(1.06f, .10f, 1.06f));
+            parcel.ball = me.GetComponent<SantaVisual>().BreadPiece(parcel.root);
+            parcel.ball.localScale = V.one * (MassFlight.Radius / .16f);
             parcels.Add(parcel);
 
             if (!Physics.Raycast(me.Feet + V.up * .1f, V.down, .22f, 1, QueryTriggerInteraction.Ignore))
@@ -168,7 +166,7 @@ namespace TwoSantas.Game
                 var recoil = V.ProjectOnPlane(flight.Velocity, V.up).normalized * (1.4f * kg / MassPool.ThrowKg);
                 me.Assist(me.Body.linearVelocity - recoil);
             }
-            me.GetComponent<SantaVisual>().Swing();
+            me.GetComponent<SantaVisual>().ReleaseBread();
             CityNotice(i, $"던짐  −{kg:0.#} kg");
             music.PlayOneShot(tap, .7f);
         }
@@ -206,12 +204,13 @@ namespace TwoSantas.Game
                 float gain = parcel.mass.Kg;
                 if (caught)
                 {
-                    CityNotice(receiver, $"받음  +{gain:0.#} kg");
+                    actors[receiver].GetComponent<SantaVisual>().ReceiveBread();
+                    CityNotice(receiver, $"빵 받음  +{gain:0.#} kg");
                     music.PlayOneShot(ring, .8f);
                     if(parcel.relay && BothRoofs)RelayCaught=true;
                     CityCaught(sender, receiver, gain);
                 }
-                else CityNotice(sender, $"공 회수  +{gain:0.#} kg");
+                else CityNotice(sender, $"빵 회수  +{gain:0.#} kg");
             }
         }
 

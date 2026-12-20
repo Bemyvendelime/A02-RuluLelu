@@ -70,7 +70,8 @@ namespace TwoSantas.Game
                 int mask=!cutscene&&timer.ElapsedMilliseconds-seen<360?keys:0;
                 keys&=15;
                 return new InputFrame {Move=new Vector2(((mask>>1)&1)-(mask&1),((mask>>3)&1)-((mask>>2)&1)).normalized,
-                    Jump=(mask&16)!=0,Punch=(mask&32)!=0,Grab=(mask&64)!=0,Share=(mask&128)!=0};
+                    Jump=(mask&16)!=0,Punch=(mask&32)!=0,Grab=(mask&64)!=0,Share=(mask&128)!=0,
+                    Gesture=(mask&256)!=0?1:(mask&512)!=0?2:(mask&1024)!=0?3:(mask&2048)!=0?4:0};
             }
         }
         void Listen()
@@ -124,7 +125,7 @@ namespace TwoSantas.Game
             }
             var args=control?.Split(',');
             if(args==null||args.Length!=5||args[1].Length>52||args[1].Length<8||
-               !int.TryParse(args[2],out int mask)||mask<0||mask>255||
+               !int.TryParse(args[2],out int mask)||mask<0||mask>4095||
                !int.TryParse(args[3],out int angle)||!int.TryParse(args[4],out int tilt))return;
             string id=peer.Client.RemoteEndPoint is IPEndPoint ep?ep.Address+"-"+args[1]:args[1];
             string status,hud;
@@ -146,7 +147,7 @@ namespace TwoSantas.Game
                     client=id;seen=now;
                     if(!cutscene)
                     {
-                        keys=(keys&240)|mask;
+                        keys=(keys&0xff0)|mask;
                         yaw=angle%360;pitch=Math.Min(84,Math.Max(-84,tilt));
                     }
                     status=image==null?"204 Empty":"200 OK";

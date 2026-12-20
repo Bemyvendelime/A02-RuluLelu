@@ -88,13 +88,13 @@ i svg{display:none}
  <div id="goal"></div><div id="notice" hidden></div>
  <div id="veil"></div>
 </figure>
-<footer>WASD 이동　Space 점프　F 펀치　B 나누기　G 구조　클릭 후 마우스 시점　C 시점 초기화</footer>
+<footer>WASD 이동　Space 점프　F 펀치　B 나누기　G 구조　클릭 시점　C 정면　1 만세　2 지시　3 거절　4 엄지 척</footer>
 <small>펀치로 15 kg 가져오기　·　친구에게 10 kg 나누기　·　음식 +20 kg　·　0 kg 사망</small>
 </section></main>
 <script>
 const $=s=>document.querySelector(s), id=Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-')
 let key=0,act=0,x=-145,y=5,pin,prev,city=false,help=false,lastView,bearing=0,cinema=false,fadeInUntil=0
-const map={KeyA:1,KeyD:2,KeyS:4,KeyW:8,Space:16,KeyF:32,KeyG:64,KeyB:128}
+const map={KeyA:1,KeyD:2,KeyS:4,KeyW:8,Space:16,KeyF:32,KeyG:64,KeyB:128,Digit1:256,Digit2:512,Digit3:1024,Digit4:2048}
 onkeydown=e=>{
  if(!pin||cinema||e.repeat)return
  if(e.code==='KeyC'){x=bearing;y=0}
@@ -191,7 +191,7 @@ function hud(fields){
    }
    $('#notice').hidden=t!=='0'||!notice
    $('#notice').textContent=decode(notice)
-   $('footer').textContent='WASD 이동　Space 점프　클릭 시점　B 던지기　F 펀치　G 눕기　H '+(help?'닫기':'조작법')
+   $('footer').textContent='WASD 이동　Space 점프　클릭 시점　B 던지기　F 펀치　G 눕기　1 만세　2 지시　3 거절　4 엄지 척　H '+(help?'닫기':'조작법')
    $('small').hidden=!help
    $('small').textContent='G 눕기 / 일어서기 / 당기기　 C 방향 보기　 Esc 커서　 호스트 R 구간 재시도'
    return

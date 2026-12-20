@@ -386,6 +386,8 @@ namespace TwoSantas.Game
                 actors[i].LookHeading=heading*V.forward;
                 if(Playing)
                 {
+                    if(f.Gesture!=0 && !f.Punch && !f.Grab && !f.Share)
+                        actors[i].GetComponent<SantaVisual>().Express(f.Gesture);
                     if(f.Grab)
                     {
                         if(IslandCity && (IsBelly(i) || actors[i].Feet.y < actors[1-i].Feet.y + .75f))
@@ -395,7 +397,7 @@ namespace TwoSantas.Game
                     if(IslandCity && f.Share)Toss(i);
                     else if(f.Share&&pool.TryShare(actors[i].Id))
                     {
-                        actors[i].GetComponent<SantaVisual>().Swing();
+                        actors[i].GetComponent<SantaVisual>().PassBread(actors[1-i].GetComponent<SantaVisual>());
                         music.PlayOneShot(ring);
                     }
                     if(f.Move.sqrMagnitude>.01f||f.Jump||f.Punch||f.Grab||f.Share)started=true;

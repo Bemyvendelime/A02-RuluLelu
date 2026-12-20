@@ -69,12 +69,13 @@ namespace TwoSantas.Game
                 Type(new Rect(cx-196,155,392,36),$"{Mathf.CeilToInt(respawn)}초 후 함께 구간 재시작",18,Cream);
                 return;
             }
-            var goal=new Rect(cx-290,h-(help?106:65),580,39);
+            var goal=new Rect(cx-290,h-(help?130:65),580,39);
             Paint(goal,transition>0?Honey:Ink);
             Type(goal,Hint,18,transition>0?Ink:Cream);
             if(!help)return;
-            Paint(new Rect(cx-313,h-61,626,55),Ink);
-            Type(new Rect(cx-310,h-59,620,25),"F  펀치 15 kg     B  나누기 10 kg     음식 +20 kg     0 kg 사망",15,Honey);
+            Paint(new Rect(cx-313,h-85,626,79),Ink);
+            Type(new Rect(cx-310,h-83,620,25),"1  만세      2  가리키기      3  안 돼      4  엄지 척",15,Cream);
+            Type(new Rect(cx-310,h-59,620,25),"B  빵 조각 나누기 10 kg     F  펀치 15 kg     음식 +20 kg     0 kg 탈진",15,Honey);
             string mouse=Cursor.lockState==CursorLockMode.Locked?"Esc  커서":"클릭  시점";
             string swap=Remote?"":"     Tab  교대";
             Type(new Rect(cx-310,h-35,620,25),$"{mouse}     WASD  이동     Space  점프     G  구조     R  재배치{swap}     H  숨김",15,Cream);
@@ -129,7 +130,11 @@ namespace TwoSantas.Game
             {
                 pill=new Texture2D(1,1);
                 pill.SetPixel(0,0,Color.white); pill.Apply();
+                #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+                font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",28);
+                #else
                 font=Font.CreateDynamicFontFromOSFont(new[]{"Apple SD Gothic Neo","Malgun Gothic","Arial"},28);
+                #endif
                 style=new GUIStyle(GUI.skin.label){font=font,alignment=TextAnchor.MiddleCenter,padding=new RectOffset(),richText=false};
             }
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);

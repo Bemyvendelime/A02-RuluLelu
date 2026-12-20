@@ -206,14 +206,15 @@ namespace TwoSantas.Game
 
         void CityControls()
         {
-            Paint(new Rect(24,88,338,230),Ink);
+            Paint(new Rect(24,88,338,259),Ink);
             Type(new Rect(24,98,338,30),"조작법     ·     H 닫기",18,Honey);
             Type(new Rect(24,134,338,25),"WASD  이동      Space  점프",16,Cream);
             Type(new Rect(24,161,338,25),"클릭  시점      C  방향 보기      Esc  커서",16,Cream);
             Type(new Rect(24,188,338,25),"B  던지기      F  펀치",16,Cream);
             Type(new Rect(24,215,338,25),"G  눕기 / 일어서기 / 당기기",16,Cream);
             Type(new Rect(24,242,338,25),"R  구간 재시도      Shift + R  처음부터",16,Cream);
-            Type(new Rect(24,277,338,28),Remote?"L  연결 종료":"Tab  교대      L  두 컴퓨터 연결",16,Honey);
+            Type(new Rect(24,273,338,25),"1 만세    2 지시    3 안 돼    4 엄지 척",16,Cream);
+            Type(new Rect(24,304,338,28),Remote?"L  연결 종료":"Tab  교대      L  두 컴퓨터 연결",16,Honey);
         }
 
         void CityHud(float w,float h,bool invite)

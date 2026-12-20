@@ -31,6 +31,10 @@ namespace TwoSantas.Game
                 frame.Punch = (red ? keys.fKey : keys.periodKey).wasPressedThisFrame;
                 frame.Grab = (red ? keys.gKey : keys.slashKey).wasPressedThisFrame;
                 frame.Share = (red ? keys.bKey : keys.commaKey).wasPressedThisFrame;
+                if ((red ? keys.digit1Key : keys.numpad1Key).wasPressedThisFrame) frame.Gesture = 1;
+                if ((red ? keys.digit2Key : keys.numpad2Key).wasPressedThisFrame) frame.Gesture = 2;
+                if ((red ? keys.digit3Key : keys.numpad3Key).wasPressedThisFrame) frame.Gesture = 3;
+                if ((red ? keys.digit4Key : keys.numpad4Key).wasPressedThisFrame) frame.Gesture = 4;
             }
 
             if (slots.DeviceFor(id) is int deviceId && InputSystem.GetDeviceById(deviceId) is Gamepad pad)
@@ -44,6 +48,10 @@ namespace TwoSantas.Game
                 frame.Punch |= pad.buttonWest.wasPressedThisFrame;
                 frame.Grab |= pad.buttonEast.wasPressedThisFrame;
                 frame.Share |= pad.buttonNorth.wasPressedThisFrame;
+                if (pad.dpad.up.wasPressedThisFrame) frame.Gesture = 1;
+                if (pad.dpad.right.wasPressedThisFrame) frame.Gesture = 2;
+                if (pad.dpad.left.wasPressedThisFrame) frame.Gesture = 3;
+                if (pad.dpad.down.wasPressedThisFrame) frame.Gesture = 4;
             }
 
             frame.Move = Vector2.ClampMagnitude(frame.Move, 1f);
