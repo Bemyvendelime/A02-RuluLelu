@@ -26,7 +26,14 @@ namespace TwoSantas.Game
             var second = other ? other.Punch.Aim(santa) : default;
 
             // 양쪽이 동시에 1씩 주고받으면 중간 질량을 외부에 알리지 않는다.
-            if (first.Transfer != second.Transfer)
+            if (first.Transfer && second.Transfer && santa.Pool.Weight != null)
+            {
+                var weights = santa.Pool.Weight;
+                int a = weights.Release(santa.Id), b = weights.Release(other.Id);
+                weights.Collect(a, other.Id);
+                weights.Collect(b, santa.Id);
+            }
+            else if (first.Transfer != second.Transfer)
                 santa.Pool.TryPunch(first.Transfer ? santa.Id : other.Id);
 
             Strike(first);
@@ -44,7 +51,7 @@ namespace TwoSantas.Game
                 Started = true;
                 Friend = friend;
                 Prop = prop;
-                Transfer = friend && friend.Mass > 0;
+                Transfer = friend && friend.Pool.PunchTransfers && friend.Mass > 0;
             }
         }
 

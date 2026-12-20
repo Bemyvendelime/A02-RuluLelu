@@ -182,7 +182,7 @@ namespace TwoSantas.Game
                 buffer.ReadPixels(new Rect(0,0,960,540),0,0,false);
                 RenderTexture.active=old;
                 int status=won?2:expired?3:starved>=0?4:transition>0?1:0;
-                string hud=$"{Stage+1},{ClockText},{actors[0].Mass},{actors[1].Mass},{map.need[0]},{map.need[1]},{status}";
+                string hud=$"{Stage+1},{ClockText},{Amount(0)},{Amount(1)},{Target(0)},{Target(1)},{status}";
                 for(int i=0;i<3;i++)
                 {
                     var pt=i==2 ? actors[0].Center+Vector3.up*1.22f : map.goals[i]+Vector3.up*1.87f;
@@ -192,7 +192,7 @@ namespace TwoSantas.Game
                 }
                 int hungry=Hungry;
                 int seconds=hungry>=0?SecondsLeft(hungry):0;
-                int reserve=hungry>=0?Mathf.CeilToInt(100*hunger[hungry].Remaining/TwoSantas.Core.HungerTimer.Full):0;
+                int reserve=hungry>=0?Mathf.CeilToInt(5*Kg(hungry)):0;
                 hud+=$",{hungry},{seconds},{reserve},{Mathf.RoundToInt(actors[1].RollSpeed*10)},{Mathf.CeilToInt(respawn)}";
                 session.Publish(buffer.EncodeToJPG(74),hud);
             }

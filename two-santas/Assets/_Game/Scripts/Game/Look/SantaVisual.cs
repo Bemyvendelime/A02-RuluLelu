@@ -88,7 +88,8 @@ namespace TwoSantas.Game
         }
 
         internal void Swing() => punchTime = Time.time;
-        private void Squash() => hitTime = Time.time;
+        internal float Pull;
+        internal void Squash() => hitTime = Time.time;
 
         private void LateUpdate()
         {
@@ -146,7 +147,7 @@ namespace TwoSantas.Game
             {
                 int side = 2 * i - 1;
                 float walk = Mathf.Sin(stride) * speed * side;
-                float jab = i == 1 ? punch : 0;
+                float jab = Mathf.Max(Pull, i == 1 ? punch : 0);
                 var shoulder = new Vector3(side * width * (.97f - .53f * jab), .13f, jab * (.52f + width * .45f));
                 float fold = tuck * (1 - jab);
                 shoulder = Vector3.Lerp(shoulder, new Vector3(side * .84f, .13f, .4f) * width, fold);

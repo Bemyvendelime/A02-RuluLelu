@@ -9,7 +9,7 @@ figure{margin:0;position:relative}figure:after{content:"";position:absolute;top:
 #roll{bottom:4%;left:2%}
 </style>
 <main><form><b>2P &nbsp; / &nbsp; GREEN</b><h1>두 산타의 집 탈출</h1><p>호스트 화면의 PIN을 입력하세요</p><input required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" autofocus placeholder="000000"><button>게임 참가</button><p id="err"></p></form>
-<section hidden><header></header><figure><img draggable="false" alt="게임 화면"><i></i><i></i><i></i><div id="food" hidden><span></span><div id="reserve"></div></div><div id="roll" hidden></div></figure><footer>WASD 이동　Space 점프　F 펀치　화면 클릭 후 마우스 시점 · G 구조　C 시점 초기화</footer><small>가까이에서 상대를 때려 몸무게 1을 가져오세요. 각자 숫자에 맞는 별을 밟으면 성공!</small></section></main>
+<section hidden><header></header><figure><img draggable="false" alt="게임 화면"><i></i><i></i><i></i><div id="food" hidden><span></span><div id="reserve"></div></div><div id="roll" hidden></div></figure><footer>WASD 이동　Space 점프　F 펀치　마우스 시점 · G 구조　B 투척　C 시점 초기화</footer><small>B로 20kg 던지기 · 쿠키 +20kg. 각자 숫자에 맞는 별을 밟으면 성공!</small></section></main>
 <script>
 const $=s=>document.querySelector(s), id=Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-')
 let key=0,act=0,x=-145,y=5,pin,prev
@@ -17,7 +17,7 @@ const map={KeyA:1,KeyD:2,KeyS:4,KeyW:8,Space:16,KeyF:32,KeyG:64,KeyB:128}
 onkeydown=e=>{if(!pin)return;if(e.code==='KeyC'){x=0;y=0}let b=map[e.code];if(!b)return;e.preventDefault();if(b<16)key|=b;else if(!e.repeat)act|=b}
 onkeyup=e=>key&=~map[e.code];onblur=()=>key=act=0
 $("img").onmousedown=e=>{if(document.pointerLockElement)act|=e.button===2?64:32;else $("img").requestPointerLock?.()};oncontextmenu=e=>e.preventDefault()
-onmousemove=e=>{if(document.pointerLockElement||e.buttons&1){x+=e.movementX*.14;y=Math.max(-84,Math.min(84,y+e.movementY*.13))}}
+onmousemove=e=>{if(document.pointerLockElement||e.target===$("img")||e.buttons&1){x+=e.movementX*.14;y=Math.max(-84,Math.min(84,y+e.movementY*.13))}}
 async function play(){
  try{
   const b=act; act=0
@@ -35,15 +35,15 @@ async function play(){
    const food=$('#food'),roll=$('#roll')
    food.hidden=!(t==='0'&&hungry>=0)
    food.classList.toggle('urgent',sec<=5)
-   $('#food span').textContent=hungry===1?'내 허기  '+sec+'초　펀치로 2 kg까지 회복':'친구 허기  '+sec+'초　B   1 kg 나눠 주기'
+   $('#food span').textContent=hungry===1?'내 허기  '+sec+'초　쿠키 +20 kg':'친구 허기  '+sec+'초　B   20 kg 던지기'
    $('#reserve').style.width=reserve+'%'
    roll.hidden=t!=='0'||hungry!==0
    roll.textContent=speed>2?'구르기  '+(speed/10).toFixed(1)+' m/s':'이동하면 구르기'
-   $('small').textContent=['4 kg 발판을 밟으면 2 kg 친구가 탄 승강기가 올라갑니다','5 kg은 다리로, 1 kg은 징검다리로','6 kg은 바닥에, 0 kg은 굴뚝 위로'][level-1]
+   $('small').textContent=['100kg 초과는 발판 · 80kg 이하는 승강기','120kg 초과는 다리 · 60kg 이하는 징검다리','140kg 초과는 바닥 · 40kg 이하는 굴뚝 옆에서 점프'][level-1]
    const u=URL.createObjectURL(await r.blob())
    $('img').src=u;if(prev)URL.revokeObjectURL(prev);prev=u
    $('section').hidden=false;$('form').hidden=true
-   $('header').textContent=['0'+level+' / 03　 '+time+'　 1P '+a+' kg　 🟢 나 '+b+' kg　 목표  '+m+' / '+n,'두 별 성공!','탈출 성공!','시간 초과',(hungry+1)+'P 산타가 굶어 죽었어요　'+respawn+'초 후 함께 구간 재시작'][t]
+   $('header').textContent=['0'+level+' / 03　 '+time+'　 1P '+a+' kg　 🟢 나 '+b+' kg　 목표  '+m+' / '+n,'두 별 성공!','탈출 성공!','시간 초과','게임 오버 · '+(hungry+1)+'P 0 kg · 호스트 R로 재시작'][t]
   }
   setTimeout(play, r.status===204?45:20)
  }catch(e){pin=null;key=act=0;$('section').hidden=true;$('form').hidden=false;$('#err').textContent=e.message+' · 다시 참가해 주세요'}

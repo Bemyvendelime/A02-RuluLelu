@@ -13,9 +13,9 @@ namespace TwoSantas.Game
             Honey=new Color32(255,210,83,255),Ruby=new Color32(207,43,68,255),Pine=new Color32(0,126,103,255);
         string ClockText => $"{(int)clock/60:00}:{(int)clock%60:00}";
         string Hint => won?"두 산타 탈출 성공!":expired?"시간 초과":transition>0?"별이 켜졌어요!":
-            Stage==2?"6 kg은 바닥에, 0 kg은 굴뚝 위로":
-            Stage==1?"5 kg은 다리로, 1 kg은 징검다리로":
-            map.lit[0]?"2 kg 산타를 태우고 끝까지 올라가세요":"4 kg으로 승강기를 켜고 2 kg 친구를 올려 주세요";
+            Stage==2?"140kg 초과는 바닥 · 40kg 이하는 굴뚝 옆에서 점프":
+            Stage==1?"120kg 초과는 다리로 · 60kg 이하는 징검다리로":
+            map.lit[0]?"80kg 이하 산타를 승강기에 태우세요":"발판 100kg 초과  ·  승강기 80kg 이하";
         void Paint(Rect r,Color c)
         {
             GUI.color=Color.white;
@@ -34,8 +34,8 @@ namespace TwoSantas.Game
             if(starved>=0)
             {
                 Paint(new Rect(cx-196,106,392,96),Ink);
-                Type(new Rect(cx-196,113,392,41),$"{starved+1}P 산타가 굶어 죽었어요",25,Honey);
-                Type(new Rect(cx-196,155,392,36),$"{Mathf.CeilToInt(respawn)}초 후 함께 구간 재시작",18,Cream);
+                Type(new Rect(cx-196,113,392,41),$"게임 오버   ·   {starved+1}P  0 kg",25,Honey);
+                Type(new Rect(cx-196,155,392,36),$"R    두 산타 다시 시작",18,Cream);
                 return;
             }
             int i=Hungry;
@@ -45,11 +45,11 @@ namespace TwoSantas.Game
             var bar=seconds<=5?new Color(1,.36f,.27f):Honey;
             Paint(new Rect(cx-190,84,380,56),Ink);
             string status=mine?"내 허기":"친구 허기";
-            string action=mine?"펀치로 2 kg까지 회복":"B   1 kg 나눠 주기";
+            string action=mine?"쿠키 먹기  +20 kg":"B   20 kg 던지기";
             Type(new Rect(cx-184,88,174,31),$"{status}   {seconds}초",18,bar);
             Type(new Rect(cx-10,88,196,31),action,16,Cream);
             Paint(new Rect(cx-165,122,330,6),new Color(.28f,.34f,.47f));
-            float left=hunger[i].Remaining/HungerTimer.Full;
+            float left=Kg(i)/20;
             Paint(new Rect(cx-165,122,Mathf.Max(1,330*left),6),bar);
             if(mine)return;
             var r=new Rect(24,height-119,167,36);
@@ -63,7 +63,11 @@ namespace TwoSantas.Game
             {
                 pill=new Texture2D(1,1);
                 pill.SetPixel(0,0,Color.white); pill.Apply();
-                font=Font.CreateDynamicFontFromOSFont(new[]{"Apple SD Gothic Neo","Malgun Gothic","Arial"},28);
+                #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+                font=Font.CreateDynamicFontFromOSFont("Malgun Gothic",28);
+                #else
+                font=Font.CreateDynamicFontFromOSFont("Apple SD Gothic Neo",28);
+                #endif
                 style=new GUIStyle(GUI.skin.label){font=font,alignment=TextAnchor.MiddleCenter,padding=new RectOffset(),richText=false};
             }
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
@@ -87,9 +91,9 @@ namespace TwoSantas.Game
                 {
                     var goal=map.goals[i];
                     if(map.lit[i]||Vector3.Distance(me.Feet,goal)<1.12f)continue;
-                    Beacon(goal+Vector3.up*1.87f,map.need[i]+" kg",Honey,i);
+                    Beacon(goal+Vector3.up*1.87f,Target(i)+" kg",Honey,i);
                 }
-                Beacon(partner.Center+Vector3.up*1.22f,partner.Mass+" kg",focus==0?Pine:Ruby,2);
+                Beacon(partner.Center+Vector3.up*1.22f,Amount(1-focus)+" kg",focus==0?Pine:Ruby,2);
             }
             Paint(new Rect(24,22,247,54),Ink);
             Type(new Rect(29,23,88,52),"0"+(Stage+1)+" / 03",18,Honey);
@@ -115,14 +119,16 @@ namespace TwoSantas.Game
             {
                 SurvivalHud(cx,h,me);
                 Paint(new Rect(24,h-76,167,51),focus==0?Ruby:Pine);
-                Type(new Rect(24,h-76,167,51),(focus==0?"1P    ":"2P    ")+me.Mass+" kg",22,Cream);
+                Type(new Rect(24,h-76,167,51),(focus==0?"1P    ":"2P    ")+Amount(focus)+" kg",22,Cream);
                 Paint(new Rect(cx-219,h-85,438,42),transition>0?Honey:Ink);
                 Type(new Rect(cx-219,h-85,438,42),Hint,17,transition>0?Ink:Cream);
+                Paint(new Rect(w-258,h-76,234,51),Ink);
+                Type(new Rect(w-258,h-76,234,51),$"쿠키 +20  ·  −{metabolism:0.0} kg/s",17,Cream);
                 if(help)
                 {
                     Paint(new Rect(cx-320,h-39,640,31),Ink);
-                    string keys=Cursor.lockState==CursorLockMode.Locked?"좌클릭  펀치     우클릭  구조     Esc  커서":"클릭  시점 잡기     WASD  이동     Space  점프";
-                    Type(new Rect(cx-320,h-39,640,31),keys+"     R  재배치     Tab  교대     H  숨김",15,Cream);
+                    string keys=Cursor.lockState==CursorLockMode.Locked?"마우스 시점   F 펀치   G 구조   Esc 커서":"Esc 시점 복귀   WASD 이동   Space 점프";
+                    Type(new Rect(cx-320,h-39,640,31),keys+"   B 투척   R 초기화   Tab 교대   H 숨김",15,Cream);
                 }
             }
             GUI.matrix=Matrix4x4.identity;

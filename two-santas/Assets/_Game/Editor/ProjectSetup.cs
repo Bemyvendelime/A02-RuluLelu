@@ -41,6 +41,15 @@ namespace TwoSantas.EditorTools
             AssetDatabase.SaveAssets();
         }
 
+        [MenuItem("Two Santas/Play Main")]
+        public static void PlayMain()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            EditorSceneManager.OpenScene(MainScene);
+            EditorApplication.EnterPlaymode();
+        }
+
         private static SerializedObject LoadSettings(string name)
         {
             var path = $"ProjectSettings/{name}.asset";

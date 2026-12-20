@@ -10,7 +10,12 @@ namespace TwoSantas.EditorTools
     public static class SnowBuild
     {
         [MenuItem("Two Santas/Build Mac")]
-        public static void Mac()
+        public static void Mac() => Build("Builds/Two Santas.app", BuildTarget.StandaloneOSX);
+
+        [MenuItem("Two Santas/Build Windows")]
+        public static void Windows() => Build("Builds/Windows/TwoSantas.exe", BuildTarget.StandaloneWindows64);
+
+        private static void Build(string output, BuildTarget target)
         {
             // The project generates its materials at runtime. Keep Lit in the player.
             const string path = "Assets/_Game/Resources/Coat.mat";
@@ -19,7 +24,8 @@ namespace TwoSantas.EditorTools
             if (!(GraphicsSettings.defaultRenderPipeline is UniversalRenderPipelineAsset))
                 ProjectSetup.Run();
             var pipeline = (UniversalRenderPipelineAsset)GraphicsSettings.defaultRenderPipeline;
-            pipeline.msaaSampleCount = 4;
+            bool windows = target == BuildTarget.StandaloneWindows64;
+            pipeline.msaaSampleCount = windows ? 2 : 4;
             pipeline.shadowDistance = 42;
             using (var data = new SerializedObject(pipeline)) { data.FindProperty("m_SoftShadowsSupported").boolValue = true; data.ApplyModifiedPropertiesWithoutUndo(); }
             EditorUtility.SetDirty(pipeline);
@@ -29,12 +35,12 @@ namespace TwoSantas.EditorTools
             PlayerSettings.defaultScreenHeight = 720;
             PlayerSettings.allowFullscreenSwitch = true;
             PlayerSettings.resizableWindow = true;
-            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.fullScreenMode = windows ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
             PlayerSettings.runInBackground = true;
             PlayerSettings.macRetinaSupport = false;
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone, "games.rululelu.twosantas");
             AssetDatabase.SaveAssets();
-            var report = BuildPipeline.BuildPlayer(new [] {"Assets/_Game/Main.unity"}, "Builds/Two Santas.app", BuildTarget.StandaloneOSX, BuildOptions.None);
+            var report = BuildPipeline.BuildPlayer(new [] {"Assets/_Game/Main.unity"}, output, target, BuildOptions.None);
             if (report.summary.result != BuildResult.Succeeded) throw new Exception("Build failed: " + report.summary.result);
         }
     }

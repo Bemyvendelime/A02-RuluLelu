@@ -11,7 +11,11 @@ namespace TwoSantas.Core
 
         public MassPool(int red, int green) => Set(red, green);
 
-        public int Get(SantaId id) => id switch
+        public BodyWeight Weight { get; private set; }
+        public bool PunchTransfers { get; set; } = true;
+        public void ResetWeight() => Weight = new BodyWeight();
+        public static MassPool ForHouse(bool steal) => new MassPool(3,3) { Weight=new BodyWeight(), PunchTransfers=steal };
+        public int Get(SantaId id) => Weight != null ? Weight.Tier(id) : id switch
         {
             SantaId.Red => redMass,
             SantaId.Green => Total - redMass,
@@ -20,6 +24,7 @@ namespace TwoSantas.Core
 
         public bool TryPunch(SantaId attacker)
         {
+            if(Weight!=null) return PunchTransfers && Weight.Steal(attacker);
             if (Get(attacker) == Total) return false;
             int red = redMass + (attacker == SantaId.Red ? 1 : -1);
             Set(red, Total - red);
@@ -28,6 +33,7 @@ namespace TwoSantas.Core
 
         public bool TryShare(SantaId giver)
         {
+            if(Weight!=null)return false;
             if (Get(giver) < 5) return false;
             int red = redMass + (giver == SantaId.Red ? -1 : 1);
             Set(red, Total - red);

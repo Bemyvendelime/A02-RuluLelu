@@ -21,8 +21,8 @@ namespace TwoSantas.Game
         readonly HungerTimer[] hunger={new HungerTimer(),new HungerTimer()};
         int starved=-1;
         float respawn;
-        int Hungry => actors[0].Mass<=1 ? 0 : actors[1].Mass<=1 ? 1 : -1;
-        int SecondsLeft(int i)=>Mathf.CeilToInt(hunger[i].SecondsLeft(actors[i].Mass));
+        int Hungry => starved>=0 ? starved : Kg(0)<=20 ? 0 : Kg(1)<=20 ? 1 : -1;
+        int SecondsLeft(int i)=>Mathf.CeilToInt(Kg(i)/Mathf.Max(.001f,metabolism));
         bool Playing => !won&&!expired&&transition<=0&&starved<0;
         public int Stage {get; private set;}
         WinterCourse map;
@@ -148,7 +148,8 @@ namespace TwoSantas.Game
             map=new GameObject("North Village").AddComponent<WinterCourse>();
             map.transform.SetParent(transform);
             map.Build();
-            pool=new MassPool(3,3);
+            pool=MassPool.ForHouse(true);
+            SetupFood();
             for(int i=0;i<2;i++)
             {
                 var a=actors[i]=Santa.Create((SantaId)i,pool,controls[i],SpawnAt(i),i==1);
@@ -172,7 +173,7 @@ namespace TwoSantas.Game
         {
             starved=-1;
             respawn=0;
-            pool.Set(3,3);
+            ResetWeight();
             for(int i=0;i<2;i++)
             {
                 hunger[i].Reset();
@@ -192,6 +193,13 @@ namespace TwoSantas.Game
         void FixedUpdate()
         {
             if(!map||starved>=0)return;
+            for(int i=0;i<2;i++)if(chimneyJump[i]){
+                var a=actors[i];
+                if(a.Feet.y>=7.01f){
+                    a.Teleport(map.goals[1]+V.up*.01f);
+                    chimneyJump[i]=false;
+                }else if(a.Body.linearVelocity.y<=0)chimneyJump[i]=false;
+            }
             float h=map.LiftY;
             bool aboard=Riding(actors[0],h)||Riding(actors[1],h);
             float delta=map.MoveLift(Time.fixedDeltaTime,Stage>0||(map.lit[0]&&aboard)||transition>0);
@@ -209,13 +217,16 @@ namespace TwoSantas.Game
             for(int i=0;i<2;i++)
             {
                 int before=SecondsLeft(i);
-                if(hunger[i].Tick(actors[i].Mass,Time.deltaTime))
+                if(Kg(i)<=0)
                 {
                     starved=i;
-                    respawn=3;
+                    respawn=0;
                     held=0;
                     controls[0].next=controls[1].next=default;
                     actors[i].SetState(SantaState.Starved);
+                    foreach(var actor in actors)actor.Punch.enabled=false;
+                    foreach(var ball in shots)ball.body.isKinematic=true;
+                    FreeMouse();
                     actors[1-i].SetState(SantaState.Parked);
                     music.PlayOneShot(fall);
                     return true;
@@ -237,6 +248,7 @@ namespace TwoSantas.Game
             me.GetComponent<SantaVisual>().Swing();
             music.PlayOneShot(ring,.7f);
         }
+        bool cursorReleased;
         void FreeMouse()
         {
             Cursor.lockState=CursorLockMode.None;
@@ -248,11 +260,11 @@ namespace TwoSantas.Game
             var keys=Keyboard.current;
             if(keys!=null)
             {
-                if(keys.lKey.wasPressedThisFrame){FreeMouse();ToggleLink(false);}
+                if(keys.lKey.wasPressedThisFrame){ToggleLink(false);cursorReleased=link!=null;}
                 if(keys.hKey.wasPressedThisFrame)help=!help;
-                if(keys.escapeKey.wasPressedThisFrame)FreeMouse();
+                if(keys.escapeKey.wasPressedThisFrame)cursorReleased=!cursorReleased;
                 if(keys.tabKey.wasPressedThisFrame&&!Remote)focus=1-focus;
-                if(keys.rKey.wasPressedThisFrame){if(won||expired||keys.leftShiftKey.isPressed)NewRun();else ResetRoom();}
+                if(keys.rKey.wasPressedThisFrame){if(won||expired||starved>=0||keys.leftShiftKey.isPressed)NewRun();else ResetRoom();}
                 if(!tour)
                 {
                     yaw[focus]+=((keys.eKey.isPressed?1:0)-(keys.qKey.isPressed?1:0))*125*Time.deltaTime;
@@ -260,18 +272,19 @@ namespace TwoSantas.Game
                 }
             }
             if(Remote)focus=0;
+            bool look=Application.isFocused && !cursorReleased && !tour && !expired && !won && starved<0;
+            if(look){
+                Cursor.lockState=CursorLockMode.Locked;
+                Cursor.visible=false;
+            }else FreeMouse();
             for(int i=0;i<2;i++)
             {
                 var f=controls[i==focus?0:1].device.Read();
                 if(i==1 && Remote) { f=link.Read(out var angle,out var tilt); yaw[1]=angle;pitch[1]=tilt; }
-                if(i==focus&&!tour&&Mouse.current!=null)
+                if(i==focus&&look&&Mouse.current!=null)
                 {
                     var mouse=Mouse.current;
-                    if(Cursor.lockState!=CursorLockMode.Locked)
-                    {
-                        if(mouse.leftButton.wasPressedThisFrame){Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}
-                    }
-                    else
+                    if(Cursor.lockState==CursorLockMode.Locked)
                     {
                         yaw[i]+=mouse.delta.ReadValue().x*.12f;
                         pitch[i]=Mathf.Clamp(pitch[i]-mouse.delta.ReadValue().y*.12f,-84,84);
@@ -287,17 +300,26 @@ namespace TwoSantas.Game
                 if(Playing)
                 {
                     if(f.Grab)Pull(i);
-                    if(f.Share&&pool.TryShare(actors[i].Id))
-                    {
-                        actors[i].GetComponent<SantaVisual>().Swing();
-                        music.PlayOneShot(ring);
+                    if(f.Share && actors[i].State==SantaState.Normal){
+                        started=true;
+                        ThrowBall(i);
+                        if(CheckHunger())return;
+                    }
+                    if(f.Jump && Stage==2 && Kg(i)<=40 && actors[i].State==SantaState.Normal){
+                        var target=map.goals[1];
+                        var delta=target-actors[i].Feet;
+                        delta.y=0;
+                        if(delta.magnitude<5.8f && actors[i].Feet.y<.2f && actors[i].Feet.y>-.2f && delta.magnitude>2.5f){
+                            actors[i].Assist(V.up*18);
+                            chimneyJump[i]=true;
+                        }
                     }
                     if(f.Move.sqrMagnitude>.01f||f.Jump||f.Punch)started=true;
                     if(f.Jump)music.PlayOneShot(tap,.42f);
                     controls[i].next=f;
                 } else controls[i].next=default;
             }
-            if(won||expired)return;
+            if(won||expired||starved>=0||CheckHunger())return;
             if(transition>0)
             {
                 transition-=Time.deltaTime;
@@ -307,7 +329,7 @@ namespace TwoSantas.Game
                     else
                     {
                         map.Configure(++Stage);
-                        pool.Set(3,3);
+                        ResetWeight();
                         foreach(var timer in hunger)timer.Reset();
                     }
                 }
@@ -315,13 +337,11 @@ namespace TwoSantas.Game
             }
             if(started)clock=Mathf.Max(0,clock-Time.deltaTime);
             if(clock<=0){expired=true;return;}
-            if(starved>=0)
-            {
-                respawn-=Time.deltaTime;
-                if(respawn<=0)ResetRoom();
-                return;
+            if(started){
+                pool.Weight.Burn(metabolism*Time.deltaTime);
+                if(CheckHunger())return;
+                UpdateFood();
             }
-            if(started&&CheckHunger())return;
 
             foreach(var a in actors)
                 if(a.Feet.y< -9f||Mathf.Abs(a.Feet.z)>35||Mathf.Abs(a.Feet.x)>35)
@@ -332,7 +352,7 @@ namespace TwoSantas.Game
                 foreach(var a in actors)
                 {
                     V v=a.Feet-map.goals[j];
-                    if((Stage!=0||j==0||map.LiftY>3.28f)&&a.Mass==map.need[j]&&Mathf.Abs(v.y)<.29f&&v.x*v.x+v.z*v.z<1.08f)ok=true;
+                    if((Stage!=0||j==0||map.LiftY>3.28f)&&Matches(a,j)&&Mathf.Abs(v.y)<.29f&&v.x*v.x+v.z*v.z<1.08f)ok=true;
                 }
                 if(ok&&!map.lit[j])music.PlayOneShot(ring);
                 map.lit[j]=ok;
